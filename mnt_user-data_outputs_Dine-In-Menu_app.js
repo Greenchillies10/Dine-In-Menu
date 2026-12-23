@@ -1,0 +1,103 @@
+import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+const say = t => $('msg').textContent = t || '';
+let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null;
+
+const available = id => menu[id] && menu[id].inStock !== false && !menu[id].catOff;
+// "Chicken" appears in several categories, so repeated names carry their category.
+const label = m => Object.values(menu).filter(x => x.n === m.n).length > 1 ? `${m.n} (${m.c})` : m.n;
+const order = m => m.o ?? Infinity;
+const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: label(menu[id]), p: Number(menu[id].p), q }));
+const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
+
+function draw() {
+  if (!loaded) return;
+  const dishes = Object.entries(menu)
+    .filter(([, m]) => !m.catOff)
+    .sort(([, a], [, b]) => order(a) - order(b));
+  // Categories follow the printed menu, including dishes added later.
+  const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
+  dishes.sort(([, a], [, b]) => categories.indexOf(a.c) - categories.indexOf(b.c) || order(a) - order(b));
+  let last;
+  $('menu').innerHTML = dishes.map(([id, m]) => {
+    const head = m.c === last ? '' : `<div class="cat">${esc(last = m.c)}</div>`;
+    const q = cart[id] || 0, out = !available(id);
+    const controls = out ? '<small>Out of stock</small>'
+      : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(label(m))}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(label(m))}">+</button></span>`;
+    return head + `<div class="dish${out ? ' out' : ''}${q ? ' sel' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
+  }).join('') || '<small>The menu is not available yet.</small>';
+  $('total').textContent = rs(total());
+  const count = chosen().reduce((t, i) => t + i.q, 0);
+  $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-d]');
+  if (!b) return;
+  const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
+  if (q && available(id)) cart[id] = q; else delete cart[id];
+  say(); draw();
+});
+
+const TABLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+let table = Number(new URLSearchParams(location.search).get('table')), persons = '1';
+// The seat is remembered for this visit, so follow-up orders stay on the same bill after a reload.
+const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { return '' } };
+$('persons').innerHTML = Array.from({ length: 10 }, (_, i) => `<option>${i + 1}</option>`).join('');
+$('persons').onchange = () => persons = $('persons').value;
+$('seat').onchange = () => { try { sessionStorage.setItem('seat' + table, $('seat').value) } catch {} };
+const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
+function header() {
+  const known = TABLES.includes(table);
+  $('choose').hidden = known; $('shop').hidden = !known;
+  $('tables').innerHTML = choice(TABLES, 'table');
+  $('badge').textContent = 'Table ' + table;
+  $('persons').value = persons;
+  $('seat').value = saved('seat' + table);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.table) { table = Number(b.dataset.table); history.replaceState(null, '', '?table=' + table); header() }
+});
+
+$('send').onclick = async () => {
+  const items = chosen(), amount = total(), seat = $('seat').value;
+  if (!items.length) return say('Add at least one dish.');
+  if (!online) return say('You are offline. Check your internet and try again.');
+  $('send').disabled = true; say('Sending your order…');
+  try {
+    const order = { orderType: 'dine-in', tableNumber: table, persons, items, total: amount, timestamp: api.serverTimestamp() };
+    const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
+    // Older database rules know neither seats nor more than "4+" persons. A seat is never dropped.
+    await send(seat ? { ...order, seat } : order).catch(e => {
+      if (!seat && Number(persons) > 3 && /permission/i.test(e.message)) return send({ ...order, persons: '4+' });
+      throw e;
+    });
+    $('summary').textContent = `Table ${table}${seat ? ', Seat ' + seat : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
+    cart = {}; say(); draw();
+    $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+  } catch { say('Your order was not sent. Please tell our staff.') }
+  $('send').disabled = false;
+};
+$('again').onclick = () => { $('done').hidden = true; header() };
+
+header();
+$('count').textContent = '0 items'; $('total').textContent = rs(0);
+const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
+if (!isConfigured()) closed('Online ordering is not open yet.');
+else try {
+  const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
+  api = db;
+  database = db.getDatabase(app.initializeApp(firebaseConfig));
+  db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
+  db.onValue(db.ref(database, MENU_PATH), s => {
+    menu = s.val() || {}; loaded = true;
+    const gone = Object.keys(cart).filter(id => !available(id));
+    gone.forEach(id => delete cart[id]);
+    if (gone.length) say('A dish in your order just went out of stock and was removed.');
+    draw();
+  }, () => closed('The menu could not be loaded.'));
+} catch { closed('Could not connect. Check your internet and reload the page.') }
