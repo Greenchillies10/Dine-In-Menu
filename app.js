@@ -13,22 +13,36 @@ const order = m => m.o ?? Infinity;
 const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: label(menu[id]), p: Number(menu[id].p), q }));
 const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
 
+// Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
+const matches=(name,category,query)=>{
+ const q=query.trim().toLowerCase();
+ return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
+};
+const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
+let opened = new Set(), wasSearching = false;
+
 function draw() {
   if (!loaded) return;
-  const dishes = Object.entries(menu)
-    .filter(([, m]) => !m.catOff)
-    .sort(([, a], [, b]) => order(a) - order(b));
+  const searching = !!$('find').value.trim();
+  const catQty = c => Object.entries(cart).reduce((t, [id, q]) => t + (menu[id]?.c === c ? q : 0), 0);
   // Categories follow the printed menu, including dishes added later.
   const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
-  dishes.sort(([, a], [, b]) => categories.indexOf(a.c) - categories.indexOf(b.c) || order(a) - order(b));
-  let last;
-  $('menu').innerHTML = dishes.map(([id, m]) => {
-    const head = m.c === last ? '' : `<div class="cat">${esc(last = m.c)}</div>`;
+  // Clearing a search folds the list again, leaving categories with selected dishes open.
+  if (wasSearching && !searching) opened = new Set(categories.filter(catQty));
+  wasSearching = searching;
+  const dishes = Object.entries(menu)
+    .filter(([, m]) => !m.catOff && matches(m.n, m.c, $('find').value))
+    .sort(([, a], [, b]) => order(a) - order(b));
+  const row = ([id, m]) => {
     const q = cart[id] || 0, out = !available(id);
     const controls = out ? '<small>Out of stock</small>'
       : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(label(m))}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(label(m))}">+</button></span>`;
-    return head + `<div class="dish${out ? ' out' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
-  }).join('') || '<small>The menu is not available yet.</small>';
+    return `<div class="dish${out ? ' out' : ''}${q ? ' sel' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
+  };
+  $('menu').innerHTML = categories.map(c => {
+    const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
+    return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
+  }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   $('total').textContent = rs(total());
   const count = chosen().reduce((t, i) => t + i.q, 0);
   $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
@@ -42,6 +56,14 @@ document.addEventListener('click', e => {
   say(); draw();
 });
 
+document.addEventListener('click', e => {
+  const h = e.target.closest('[data-head]');
+  if (e.target.closest('[data-clear]')) { $('find').value = ''; draw() }
+  if (!h || wasSearching) return;
+  if (!opened.delete(h.dataset.head)) opened.add(h.dataset.head);
+  draw();
+});
+$('find').addEventListener('input', draw);
 const TABLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 let table = Number(new URLSearchParams(location.search).get('table')), persons = '1';
 // The seat is remembered for this visit, so follow-up orders stay on the same bill after a reload.
@@ -77,7 +99,7 @@ $('send').onclick = async () => {
       throw e;
     });
     $('summary').textContent = `Table ${table}${seat ? ', Seat ' + seat : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
-    cart = {}; say(); draw();
+    cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
   } catch { say('Your order was not sent. Please tell our staff.') }
   $('send').disabled = false;
