@@ -44,29 +44,39 @@ document.addEventListener('click', e => {
 
 const TABLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 let table = Number(new URLSearchParams(location.search).get('table')), persons = '1';
+// The seat is remembered for this visit, so follow-up orders stay on the same bill after a reload.
+const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { return '' } };
+$('persons').innerHTML = Array.from({ length: 10 }, (_, i) => `<option>${i + 1}</option>`).join('');
+$('persons').onchange = () => persons = $('persons').value;
+$('seat').onchange = () => { try { sessionStorage.setItem('seat' + table, $('seat').value) } catch {} };
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
 function header() {
   const known = TABLES.includes(table);
   $('choose').hidden = known; $('shop').hidden = !known;
   $('tables').innerHTML = choice(TABLES, 'table');
   $('badge').textContent = 'Table ' + table;
-  $('persons').innerHTML = choice(['1', '2', '3', '4+'], 'persons', persons);
+  $('persons').value = persons;
+  $('seat').value = saved('seat' + table);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.table) { table = Number(b.dataset.table); history.replaceState(null, '', '?table=' + table); header() }
-  if (b.dataset.persons) { persons = b.dataset.persons; header() }
 });
 
 $('send').onclick = async () => {
-  const items = chosen(), amount = total();
+  const items = chosen(), amount = total(), seat = $('seat').value;
   if (!items.length) return say('Add at least one dish.');
   if (!online) return say('You are offline. Check your internet and try again.');
   $('send').disabled = true; say('Sending your order…');
   try {
-    await api.set(api.push(api.ref(database, ORDERS_PATH)),
-      { orderType: 'dine-in', tableNumber: table, persons, items, total: amount, timestamp: api.serverTimestamp() });
-    $('summary').textContent = `Table ${table}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
+    const order = { orderType: 'dine-in', tableNumber: table, persons, items, total: amount, timestamp: api.serverTimestamp() };
+    const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
+    // Older database rules know neither seats nor more than "4+" persons. A seat is never dropped.
+    await send(seat ? { ...order, seat } : order).catch(e => {
+      if (!seat && Number(persons) > 3 && /permission/i.test(e.message)) return send({ ...order, persons: '4+' });
+      throw e;
+    });
+    $('summary').textContent = `Table ${table}${seat ? ', Seat ' + seat : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
     cart = {}; say(); draw();
     $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
   } catch { say('Your order was not sent. Please tell our staff.') }

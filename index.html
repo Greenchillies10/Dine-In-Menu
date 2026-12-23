@@ -22,12 +22,12 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 #bar>*{max-width:596px;margin:0 auto}.barrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.barrow .go{width:auto;min-width:150px}
 #done{text-align:center;padding:30px 16px}#done h2{font-size:1.8rem;color:var(--leaf)}
 .badge{display:inline-block;background:var(--leaf);color:var(--on);border-radius:30px;padding:6px 18px;font-size:1.3rem;font-weight:800;margin-bottom:10px}
-.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.pick .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}.top .badge{margin:0;white-space:nowrap}.top select{margin:0;flex:1}#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
 </style>
 <main>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
 <div id="shop" hidden>
- <div class="box"><div class="badge" id="badge"></div><h2>Number of Persons</h2><div class="pick" id="persons" role="group" aria-label="Number of persons"></div></div>
+ <div class="box"><div class="top"><div class="badge" id="badge"></div><select id="seat" aria-label="Seat or guest"><option value="">Whole Table</option><option value="A">Seat A</option><option value="B">Seat B</option><option value="C">Seat C</option><option value="D">Seat D</option></select></div><label for="persons">Number of Persons</label><select id="persons"></select></div>
  <div class="box"><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="button">Place Order</button></div></div>
 </div>
