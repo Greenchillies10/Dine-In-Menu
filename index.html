@@ -27,15 +27,16 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 body.searching{padding-bottom:50vh}
 .badge{display:inline-block;background:var(--leaf);color:var(--on);border-radius:30px;padding:6px 18px;font-size:1.3rem;font-weight:800;margin-bottom:10px}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}.top .badge{margin:0;white-space:nowrap}.top select{margin:0;flex:1}#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+#occupied{border:2px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:10px;font-weight:800;color:var(--leaf)}
 </style>
 <main>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
 <div id="shop" hidden>
- <div class="box"><div class="top"><div class="badge" id="badge"></div><select id="seat" aria-label="Seat or guest"><option value="">Whole Table</option><option value="A">Seat A</option><option value="B">Seat B</option><option value="C">Seat C</option><option value="D">Seat D</option></select></div><label for="persons">Number of Persons</label><select id="persons"></select></div>
+ <div class="box"><div class="top"><div class="badge" id="badge"></div><select id="seat" aria-label="Seat or guest"><option value="">Whole Table</option><option value="A">Seat A</option><option value="B">Seat B</option><option value="C">Seat C</option><option value="D">Seat D</option></select></div><div id="occupied" role="status" hidden>Table Occupied — Ordering Additional Items</div><div id="personsBox"><label for="persons">Number of Persons</label><select id="persons"></select></div></div>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="button">Place Order</button></div></div>
 </div>
-<div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><button class="go" id="again">Order more dishes</button></div>
+<div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
 </main>
 <script>
 // Keeps the search box visible above the on-screen keyboard.
@@ -52,5 +53,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 // Tapping × keeps the keyboard open.
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </html>

@@ -70,7 +70,31 @@ let table = Number(new URLSearchParams(location.search).get('table')), persons =
 const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { return '' } };
 $('persons').innerHTML = Array.from({ length: 10 }, (_, i) => `<option>${i + 1}</option>`).join('');
 $('persons').onchange = () => persons = $('persons').value;
-$('seat').onchange = () => { try { sessionStorage.setItem('seat' + table, $('seat').value) } catch {} };
+$('seat').onchange = () => { try { sessionStorage.setItem('seat' + table, $('seat').value) } catch {} watchTable() };
+
+// The counter app marks a table or seat here until its bill is paid.
+let active = null, stopWatching = null;
+function showStatus(value) {
+  active = value?.occupied ? value : null;
+  $('occupied').hidden = !active;
+  $('personsBox').hidden = !!active;
+  $('send').textContent = active ? 'Send Additional Order' : 'Place Order';
+}
+function watchTable() {
+  stopWatching?.(); stopWatching = null;
+  showStatus(null);
+  if (!database || !TABLES.includes(table)) return;
+  const seat = $('seat').value, key = `table_${table}${seat ? '_Seat_' + seat : ''}`;
+  stopWatching = api.onValue(api.ref(database, 'table_status/' + key), s => showStatus(s.val()), () => showStatus(null));
+}
+
+// The confirmation is kept for this tab, so a refresh cannot send the order again.
+const doneKey = () => 'confirmedTableOrder' + table;
+function showDone(text) {
+  $('summary').textContent = text;
+  $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false;
+  scrollTo(0, 0);
+}
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
 function header() {
   const known = TABLES.includes(table);
@@ -79,6 +103,8 @@ function header() {
   $('badge').textContent = 'Table ' + table;
   $('persons').value = persons;
   $('seat').value = saved('seat' + table);
+  if (known && saved(doneKey())) return showDone(saved(doneKey()));
+  watchTable();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -87,24 +113,30 @@ document.addEventListener('click', e => {
 
 $('send').onclick = async () => {
   const items = chosen(), amount = total(), seat = $('seat').value;
+  const guests = active?.persons || persons, additional = !!active;
   if (!items.length) return say('Add at least one dish.');
   if (!online) return say('You are offline. Check your internet and try again.');
   $('send').disabled = true; say('Sending your order…');
   try {
-    const order = { orderType: 'dine-in', tableNumber: table, persons, items, total: amount, timestamp: api.serverTimestamp() };
+    const order = { orderType: 'dine-in', tableNumber: table, persons: guests, items, total: amount, timestamp: api.serverTimestamp() };
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
     // Older database rules know neither seats nor more than "4+" persons. A seat is never dropped.
     await send(seat ? { ...order, seat } : order).catch(e => {
-      if (!seat && Number(persons) > 3 && /permission/i.test(e.message)) return send({ ...order, persons: '4+' });
+      if (!seat && Number(guests) > 3 && /permission/i.test(e.message)) return send({ ...order, persons: '4+' });
       throw e;
     });
-    $('summary').textContent = `Table ${table}${seat ? ', Seat ' + seat : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
+    const receipt = `${additional ? 'Additional order. ' : ''}Table ${table}${seat ? ', Seat ' + seat : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
-    $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+    try { sessionStorage.setItem(doneKey(), receipt) } catch {}
+    showDone(receipt);
   } catch { say('Your order was not sent. Please tell our staff.') }
   $('send').disabled = false;
 };
-$('again').onclick = () => { $('done').hidden = true; header() };
+$('close').onclick = () => {
+  window.close();
+  // Still here a moment later means the browser blocked closing the tab.
+  setTimeout(() => { $('closeMsg').hidden = false; $('close').hidden = true }, 300);
+};
 
 header();
 $('count').textContent = '0 items'; $('total').textContent = rs(0);
@@ -114,6 +146,7 @@ else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
+  watchTable();
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
