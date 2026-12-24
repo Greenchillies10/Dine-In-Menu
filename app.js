@@ -112,10 +112,14 @@ function render() {
   const option = (v, text) => `<option value="${v}">${text}</option>`;
   $('seat').innerHTML = c.fresh.map(s => option('n:' + s, seatText(s))).join('') + c.bills.map(b => option('a:' + b.seat, 'Add to ' + seatText(b.seat))).join('');
   $('seat').value = c.choice;
-  $('personsBox').hidden = c.additional;
+  // The seat is worked out from the number of persons and the free seats.
+  $('seat').disabled = true;
+  if (c.additional && !PERSONS.map(String).includes(c.guests)) $('persons').add(new Option(c.guests));
+  $('persons').value = c.additional ? c.guests : persons;
+  $('persons').disabled = c.additional;
   const banner = c.joinedTo ? `Joined with Table ${c.joinedTo} — Ordering Additional Items` : full && c.bills.length ? 'Table Occupied — Ordering Additional Items' : c.bills.length ? 'Some seats are taken. Already seated? Add to your bill:' : '';
   $('occupied').textContent = banner; $('occupied').hidden = !banner;
-  $('quick').innerHTML = full ? '' : c.bills.map(b => `<button type="button" data-add="${b.seat}">+ Add items to ${seatText(b.seat)}</button>`).join('');
+  $('quick').innerHTML = c.bills.filter(b => !(c.additional && b.seat === c.seat)).map(b => `<button type="button" data-add="${b.seat}">+ Add items to ${seatText(b.seat)}</button>`).join('') + (c.additional && c.fresh.length ? '<button type="button" data-new>Order as a new party</button>' : '');
   const free = freeSeats(c.taken).length;
   const short = !c.additional && c.bills.length && Number(persons) > free;
   $('seatNote').textContent = short ? `Only ${free} seat${free === 1 ? '' : 's'} free here. Please check with our staff.` : '';
@@ -133,11 +137,13 @@ $('seat').onchange = () => { picked = $('seat').value; render() };
 
 // The confirmation is kept for this tab, so a refresh cannot send the order again.
 const doneKey = () => 'confirmedTableOrder' + table;
-function showDone(text) {
-  $('summary').textContent = text;
-  $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false;
-  scrollTo(0, 0);
-}
+const showDone = saved => {
+  const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
+  let o; try { o = JSON.parse(saved) } catch {}
+  if (o?.items) $('summary').innerHTML = row('Table', o.table) + row('Seat', o.seat) + row('Persons', o.persons) + (o.additional ? row('Order', 'Additional') : '') + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + row('Grand Total', rs(o.amount), 'grand');
+  else $('summary').textContent = saved;
+  $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+};
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
 function header() {
   const valid = TABLES.includes(table);
@@ -152,6 +158,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; history.replaceState(null, '', '?table=' + table); header() }
   if (b.dataset.add !== undefined) { picked = 'a:' + b.dataset.add; render() }
+  if (b.dataset.new !== undefined) { picked = null; render() }
   if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n].slice(0, 2); render() }
 });
 
@@ -175,7 +182,7 @@ $('send').onclick = async () => {
       if (seat.length > 1) delete old.seat;
       return send(old);
     });
-    const receipt = `${additional ? 'Additional order. ' : ''}Table ${[target, ...joined].join(' + ')}${seat ? ', ' + seatText(seat) : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
+    const receipt = JSON.stringify({ table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount });
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);

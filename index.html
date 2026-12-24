@@ -31,6 +31,10 @@ body.searching{padding-bottom:50vh}
 .subtotal{display:flex;justify-content:space-between;font-weight:800;padding-top:8px}#cartBox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
 #quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#joins button.on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}#seatNote{margin-bottom:8px}
+.tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
+.tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
+#done{overflow:hidden}
+select:disabled{opacity:.75;cursor:default}
 </style>
 <main>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
@@ -44,7 +48,7 @@ body.searching{padding-bottom:50vh}
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="button">Place Order</button></div></div>
 </div>
-<div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
+<div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Dine-In Order</span><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
 </main>
 <script>
 // Keeps the search box visible above the on-screen keyboard.
@@ -62,5 +66,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </html>
