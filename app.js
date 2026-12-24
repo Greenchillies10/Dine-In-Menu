@@ -1,5 +1,6 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
+import { cartBar } from './cartbar.js?v=1';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat } from './seats.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -28,9 +29,13 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
+const drawer = cartBar({ host: $('shop') });
+drawer.footer.append($('send'));
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
+  // The drawer names the category on every line, as in "Veg (Veg Noodles)".
+  drawer.update(items.map(({ id, p, q }) => ({ name: `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
   $('cart').innerHTML = items.map(({ id, p, q }) => {
     const name = esc(cartName(menu[id]));
     return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
@@ -60,9 +65,6 @@ function draw() {
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   drawCart();
-  $('total').textContent = rs(total());
-  const count = chosen().reduce((t, i) => t + i.q, 0);
-  $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
 }
 
 document.addEventListener('click', e => {
@@ -71,9 +73,9 @@ document.addEventListener('click', e => {
   const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
   if (q && available(id)) cart[id] = q; else delete cart[id];
   // Keeps the menu still under the finger when the cart above it grows or shrinks.
-  const inMenu = !!b.closest('#menu'), before = $('menu').getBoundingClientRect().top;
+  const keep = !!b.closest('#menu, #cartSheet'), before = $('menu').getBoundingClientRect().top;
   say(); draw();
-  if (inMenu) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
+  if (keep) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
 });
 
 document.addEventListener('click', e => {
@@ -146,7 +148,7 @@ const showDone = saved => {
   let o; try { o = JSON.parse(saved) } catch {}
   if (o?.items) $('summary').innerHTML = row('Table', o.table) + row('Seat', o.seat) + row('Persons', o.persons) + (o.additional ? row('Order', 'Additional') : '') + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + (o.note ? row('Note', o.note) : '') + row('Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
-  $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+  drawer.close(); $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
 function header() {
@@ -206,7 +208,6 @@ $('close').onclick = () => {
 };
 
 header();
-$('count').textContent = '0 items'; $('total').textContent = rs(0);
 const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
 if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
