@@ -143,7 +143,7 @@ const doneKey = () => 'confirmedTableOrder' + table;
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
-  if (o?.items) $('summary').innerHTML = row('Table', o.table) + row('Seat', o.seat) + row('Persons', o.persons) + (o.additional ? row('Order', 'Additional') : '') + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + row('Grand Total', rs(o.amount), 'grand');
+  if (o?.items) $('summary').innerHTML = row('Table', o.table) + row('Seat', o.seat) + row('Persons', o.persons) + (o.additional ? row('Order', 'Additional') : '') + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + (o.note ? row('Note', o.note) : '') + row('Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
   $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
@@ -175,6 +175,8 @@ $('send').onclick = async () => {
   $('send').disabled = true; say('Sending your order…');
   try {
     const order = { orderType: 'dine-in', tableNumber: target, persons: guests, items, total: amount, timestamp: api.serverTimestamp(), ...(seat ? { seat } : {}), ...(joined.length ? { joinedTables: joined } : {}) };
+    const note = $('note').value.trim().slice(0, 200);
+    if (note) order.note = note;
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
     await send(order).catch(e => {
       // Database rules published before seat groups and joined tables reject them.
@@ -185,7 +187,7 @@ $('send').onclick = async () => {
       if (seat.length > 1) delete old.seat;
       return send(old);
     });
-    const receipt = JSON.stringify({ table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount });
+    const receipt = JSON.stringify({ table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount, note });
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
