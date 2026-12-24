@@ -26,15 +26,21 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 .find{display:flex;gap:6px;margin-bottom:6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);padding:6px 0;scroll-margin-top:env(safe-area-inset-top,0px)}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 body.searching{padding-bottom:50vh}
 .badge{display:inline-block;background:var(--leaf);color:var(--on);border-radius:30px;padding:6px 18px;font-size:1.3rem;font-weight:800;margin-bottom:10px}
-.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}.top .badge{margin:0;white-space:nowrap}.top select{margin:0;flex:1}#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
 #occupied{border:2px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:10px;font-weight:800;color:var(--leaf)}
 .subtotal{display:flex;justify-content:space-between;font-weight:800;padding-top:8px}#cartBox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
+#quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#joins button.on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}#seatNote{margin-bottom:8px}
 </style>
 <main>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
 <div id="shop" hidden>
- <div class="box"><div class="top"><div class="badge" id="badge"></div><select id="seat" aria-label="Seat or guest"><option value="">Whole Table</option><option value="A">Seat A</option><option value="B">Seat B</option><option value="C">Seat C</option><option value="D">Seat D</option></select></div><div id="occupied" role="status" hidden>Table Occupied — Ordering Additional Items</div><div id="personsBox"><label for="persons">Number of Persons</label><select id="persons"></select></div><div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div></div></div>
+ <div class="box"><div class="badge" id="badge"></div>
+  <div id="occupied" role="status" hidden></div><div id="quick"></div>
+  <div id="personsBox"><label for="persons">Number of Persons</label><select id="persons"></select></div>
+  <label for="seat">Seat / Table</label><select id="seat"></select>
+  <small id="seatNote" hidden></small>
+  <div id="joinBox" hidden><div>Joined with extra table(s)? <small>Optional, up to 2 empty tables</small></div><div id="joins"></div></div><div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div></div></div>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="button">Place Order</button></div></div>
 </div>
@@ -56,5 +62,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </html>

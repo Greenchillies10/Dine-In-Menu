@@ -1,4 +1,5 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
+import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat } from './seats.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -82,29 +83,53 @@ document.addEventListener('click', e => {
   draw();
 });
 $('find').addEventListener('input', draw);
-const TABLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 let table = Number(new URLSearchParams(location.search).get('table')), persons = '1';
-// The seat is remembered for this visit, so follow-up orders stay on the same bill after a reload.
 const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { return '' } };
-$('persons').innerHTML = Array.from({ length: 10 }, (_, i) => `<option>${i + 1}</option>`).join('');
-$('persons').onchange = () => persons = $('persons').value;
-$('seat').onchange = () => { try { sessionStorage.setItem('seat' + table, $('seat').value) } catch {} watchTable() };
+$('persons').innerHTML = PERSONS.map(n => `<option>${n}</option>`).join('');
 
-// The counter app marks a table or seat here until its bill is paid.
-let active = null, stopWatching = null;
-function showStatus(value) {
-  active = value?.occupied ? value : null;
-  $('occupied').hidden = !active;
-  $('personsBox').hidden = !!active;
-  $('send').textContent = active ? 'Send Additional Order' : 'Place Order';
+// The counter app keeps each table's unpaid bills in table_status until they are paid.
+let status = {}, known = false, picked = null, current = null, joins = [];
+function billsAt(n) {
+  const t = status['table_' + n];
+  const list = t?.bills ? Object.values(t.bills) : t?.occupied ? [{ seat: '', persons: t.persons }] : [];
+  // Counter apps not yet updated mark single seats as table_3_Seat_A.
+  for (const x of 'ABCD') { const s = status[`table_${n}_Seat_${x}`]; if (s?.occupied) list.push({ seat: x, persons: s.persons }) }
+  return list.map(b => ({ seat: isSeat(b.seat) ? b.seat : '', persons: String(b.persons || '1') }));
 }
-function watchTable() {
-  stopWatching?.(); stopWatching = null;
-  showStatus(null);
-  if (!database || !TABLES.includes(table)) return;
-  const seat = $('seat').value, key = `table_${table}${seat ? '_Seat_' + seat : ''}`;
-  stopWatching = api.onValue(api.ref(database, 'table_status/' + key), s => showStatus(s.val()), () => showStatus(null));
+// The choice is 'n:SEATS' for a new party, or 'a:SEATS' to add to a bill already open.
+function seating() {
+  const bills = billsAt(table), joinedTo = Number(status['table_' + table]?.joinedTo) || 0;
+  const taken = joinedTo ? 'WHOLE' : takenBy(bills), auto = autoSeat(persons, taken);
+  const fresh = auto === null ? [] : [...new Set([auto, ...(taken.length ? [] : ['']), ...freeSeats(taken)])];
+  const values = [...fresh.map(s => 'n:' + s), ...bills.map(b => 'a:' + b.seat)];
+  const choice = values.includes(picked) ? picked : values[0];
+  const seat = choice.slice(2), additional = choice[0] === 'a';
+  return { bills, joinedTo, taken, fresh, choice, seat, additional, guests: additional ? bills.find(b => b.seat === seat).persons : persons };
 }
+function render() {
+  if (!TABLES.includes(table)) return;
+  const c = current = seating(), full = c.taken === 'WHOLE' || !freeSeats(c.taken).length;
+  const option = (v, text) => `<option value="${v}">${text}</option>`;
+  $('seat').innerHTML = c.fresh.map(s => option('n:' + s, seatText(s))).join('') + c.bills.map(b => option('a:' + b.seat, 'Add to ' + seatText(b.seat))).join('');
+  $('seat').value = c.choice;
+  $('personsBox').hidden = c.additional;
+  const banner = c.joinedTo ? `Joined with Table ${c.joinedTo} — Ordering Additional Items` : full && c.bills.length ? 'Table Occupied — Ordering Additional Items' : c.bills.length ? 'Some seats are taken. Already seated? Add to your bill:' : '';
+  $('occupied').textContent = banner; $('occupied').hidden = !banner;
+  $('quick').innerHTML = full ? '' : c.bills.map(b => `<button type="button" data-add="${b.seat}">+ Add items to ${seatText(b.seat)}</button>`).join('');
+  const free = freeSeats(c.taken).length;
+  const short = !c.additional && c.bills.length && Number(persons) > free;
+  $('seatNote').textContent = short ? `Only ${free} seat${free === 1 ? '' : 's'} free here. Please check with our staff.` : '';
+  $('seatNote').hidden = !short;
+
+  const canJoin = !c.additional && !c.taken.length && c.seat === '' && Number(persons) >= 5;
+  const empty = TABLES.filter(n => n !== table && !billsAt(n).length && !status['table_' + n]?.joinedTo);
+  joins = canJoin ? joins.filter(n => empty.includes(n)) : [];
+  $('joinBox').hidden = !canJoin;
+  $('joins').innerHTML = canJoin ? empty.map(n => { const on = joins.includes(n); return `<button type="button" data-join="${n}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!on && joins.length > 1 ? 'disabled' : ''}>Table ${n}</button>` }).join('') || '<small>No other table is empty.</small>' : '';
+  $('send').textContent = c.additional ? 'Send Additional Order' : 'Place Order';
+}
+$('persons').onchange = () => { persons = $('persons').value; picked = null; render() };
+$('seat').onchange = () => { picked = $('seat').value; render() };
 
 // The confirmation is kept for this tab, so a refresh cannot send the order again.
 const doneKey = () => 'confirmedTableOrder' + table;
@@ -115,35 +140,42 @@ function showDone(text) {
 }
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
 function header() {
-  const known = TABLES.includes(table);
-  $('choose').hidden = known; $('shop').hidden = !known;
+  const valid = TABLES.includes(table);
+  $('choose').hidden = valid; $('shop').hidden = !valid;
   $('tables').innerHTML = choice(TABLES, 'table');
   $('badge').textContent = 'Table ' + table;
   $('persons').value = persons;
-  $('seat').value = saved('seat' + table);
-  if (known && saved(doneKey())) return showDone(saved(doneKey()));
-  watchTable();
+  if (TABLES.includes(table) && saved(doneKey())) return showDone(saved(doneKey()));
+  render();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.table) { table = Number(b.dataset.table); history.replaceState(null, '', '?table=' + table); header() }
+  if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; history.replaceState(null, '', '?table=' + table); header() }
+  if (b.dataset.add !== undefined) { picked = 'a:' + b.dataset.add; render() }
+  if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n].slice(0, 2); render() }
 });
 
 $('send').onclick = async () => {
-  const items = chosen(), amount = total(), seat = $('seat').value;
-  const guests = active?.persons || persons, additional = !!active;
+  const items = chosen(), amount = total();
   if (!items.length) return say('Add at least one dish.');
   if (!online) return say('You are offline. Check your internet and try again.');
+  if (!known) return say('Still checking the table. Please try again in a moment.');
+  render();
+  const { seat, guests, additional, joinedTo, taken } = current, target = joinedTo || table, joined = [...joins].sort((a, b) => a - b);
   $('send').disabled = true; say('Sending your order…');
   try {
-    const order = { orderType: 'dine-in', tableNumber: table, persons: guests, items, total: amount, timestamp: api.serverTimestamp() };
+    const order = { orderType: 'dine-in', tableNumber: target, persons: guests, items, total: amount, timestamp: api.serverTimestamp(), ...(seat ? { seat } : {}), ...(joined.length ? { joinedTables: joined } : {}) };
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
-    // Older database rules know neither seats nor more than "4+" persons. A seat is never dropped.
-    await send(seat ? { ...order, seat } : order).catch(e => {
-      if (!seat && Number(guests) > 3 && /permission/i.test(e.message)) return send({ ...order, persons: '4+' });
-      throw e;
+    await send(order).catch(e => {
+      // Database rules published before seat groups and joined tables reject them.
+      // A seat group may only be dropped at an empty table, so nobody lands on another party's bill.
+      if (!/permission/i.test(e.message) || (seat.length > 1 && (additional || taken.length))) throw e;
+      const old = { ...order, persons: Number(guests) > 10 ? '4+' : guests };
+      delete old.joinedTables;
+      if (seat.length > 1) delete old.seat;
+      return send(old);
     });
-    const receipt = `${additional ? 'Additional order. ' : ''}Table ${table}${seat ? ', Seat ' + seat : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
+    const receipt = `${additional ? 'Additional order. ' : ''}Table ${[target, ...joined].join(' + ')}${seat ? ', ' + seatText(seat) : ''}: ${items.map(i => `${i.q} × ${i.n}`).join(', ')}. Total ${rs(amount)}.`;
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
@@ -164,7 +196,8 @@ else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
-  watchTable();
+  const seen = value => { status = value || {}; known = true; render() };
+  db.onValue(db.ref(database, 'table_status'), s => seen(s.val()), () => seen(null));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
