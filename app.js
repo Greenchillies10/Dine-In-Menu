@@ -1,11 +1,12 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
+import { createNotifier } from './push.js';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat } from './seats.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
 const say = t => $('msg').textContent = t || '';
-let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null;
+let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null, notify = () => {};
 
 const available = id => menu[id] && menu[id].inStock !== false && !menu[id].catOff;
 // "Chicken" appears in several categories, so repeated names carry their category.
@@ -177,7 +178,11 @@ $('send').onclick = async () => {
     const order = { orderType: 'dine-in', tableNumber: target, persons: guests, items, total: amount, timestamp: api.serverTimestamp(), ...(seat ? { seat } : {}), ...(joined.length ? { joinedTables: joined } : {}) };
     const note = $('note').value.trim().slice(0, 200);
     if (note) order.note = note;
-    const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
+    // The counter phone is told only after the order is saved; this never delays the customer.
+    const send = data => {
+      const ref = api.push(api.ref(database, ORDERS_PATH));
+      return api.set(ref, data).then(() => notify({ orderId: ref.key, ...data }));
+    };
     await send(order).catch(e => {
       // Database rules published before seat groups and joined tables reject them.
       // A seat group may only be dropped at an empty table, so nobody lands on another party's bill.
@@ -208,6 +213,7 @@ else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
+  notify = createNotifier(db, database);
   const seen = value => { status = value || {}; known = true; render() };
   db.onValue(db.ref(database, 'table_status'), s => seen(s.val()), () => seen(null));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
