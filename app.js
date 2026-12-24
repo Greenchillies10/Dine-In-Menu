@@ -20,6 +20,20 @@ const matches=(name,category,query)=>{
 };
 const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
 let opened = new Set(), wasSearching = false;
+// Cart lines read as the full dish: "Veg" under "Veg Noodles" shows as "Veg Noodles".
+const fullName = m => {
+  const base = String(m.c || '').replace(/^(non[- ]?)?veg\s+/i, '');
+  return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
+};
+const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
+function drawCart() {
+  const items = chosen();
+  $('cartBox').hidden = !items.length;
+  $('cart').innerHTML = items.map(({ id, p, q }) => {
+    const name = esc(cartName(menu[id]));
+    return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
+  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
+}
 
 function draw() {
   if (!loaded) return;
@@ -43,6 +57,7 @@ function draw() {
     const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
+  drawCart();
   $('total').textContent = rs(total());
   const count = chosen().reduce((t, i) => t + i.q, 0);
   $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
@@ -53,7 +68,10 @@ document.addEventListener('click', e => {
   if (!b) return;
   const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
   if (q && available(id)) cart[id] = q; else delete cart[id];
+  // Keeps the menu still under the finger when the cart above it grows or shrinks.
+  const inMenu = !!b.closest('#menu'), before = $('menu').getBoundingClientRect().top;
   say(); draw();
+  if (inMenu) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
 });
 
 document.addEventListener('click', e => {
