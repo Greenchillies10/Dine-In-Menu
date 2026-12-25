@@ -1,6 +1,7 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
-import { cartBar } from './cartbar.js?v=2';
+import { cartBar, customBar } from './cartbar.js?v=3';
+import { orderTracker } from './tracker.js?v=1';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat } from './seats.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -34,7 +35,11 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
-const drawer = cartBar({ host: $('shop'), onCustom: (n, q) => addCustom(n, q) });
+const drawer = cartBar({ host: $('shop') });
+// Adding keeps the menu still while the cart above it grows.
+customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
+const track = orderTracker($('summary'));
+let orderId = '';
 drawer.footer.append($('send'));
 // The same cooking note as on the page, also offered just above the drawer's button.
 const drawerNote = $('note').cloneNode();
@@ -162,6 +167,7 @@ const showDone = saved => {
   let o; try { o = JSON.parse(saved) } catch {}
   if (o?.items) $('summary').innerHTML = row('Table', o.table) + row('Seat', o.seat) + row('Persons', o.persons) + (o.additional ? row('Order', 'Additional') : '') + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
+  orderId = o?.id || ''; track(orderId, api, database);
   drawer.close(); $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
@@ -194,10 +200,11 @@ $('send').onclick = async () => {
     const order = { orderType: 'dine-in', tableNumber: target, persons: guests, items, total: amount, timestamp: api.serverTimestamp(), ...(seat ? { seat } : {}), ...(joined.length ? { joinedTables: joined } : {}) };
     const note = $('note').value.trim().slice(0, 200);
     if (note) order.note = note;
+    let id = '';
     // The counter phone is told only after the order is saved; this never delays the customer.
     const send = data => {
       const ref = api.push(api.ref(database, ORDERS_PATH));
-      return api.set(ref, data).then(() => notify({ orderId: ref.key, ...data }));
+      return api.set(ref, data).then(() => { id = ref.key; notify({ orderId: ref.key, ...data }) });
     };
     await send(order).catch(e => {
       // Database rules published before seat groups and joined tables reject them.
@@ -208,7 +215,7 @@ $('send').onclick = async () => {
       if (seat.length > 1) delete old.seat;
       return send(old);
     });
-    const receipt = JSON.stringify({ table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount, note });
+    const receipt = JSON.stringify({ id, table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount, note });
     cart = {}; extra = []; drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
@@ -229,6 +236,7 @@ else try {
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
   notify = createNotifier(db, database);
+  track(orderId, api, database);
   const seen = value => { status = value || {}; known = true; render() };
   db.onValue(db.ref(database, 'table_status'), s => seen(s.val()), () => seen(null));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
