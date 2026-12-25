@@ -45,7 +45,7 @@ select:disabled{opacity:.75;cursor:default}
   <div id="personsBox"><label for="persons">Number of Persons</label><select id="persons"></select></div>
   <label for="seat">Seat / Table</label><select id="seat"></select>
   <small id="seatNote" hidden></small>
-  <div id="joinBox" hidden><div>Joined with extra table(s)? <small>Optional, up to 2 empty tables</small></div><div id="joins"></div></div><div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
+  <div id="joinBox" hidden><div>Combine tables <small>Tables 6 to 10 can be joined. Occupied tables cannot be picked.</small></div><div id="joins"></div></div><div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
   <input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)"></div></div>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
@@ -69,5 +69,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </html>

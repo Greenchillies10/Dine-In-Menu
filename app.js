@@ -2,7 +2,7 @@ import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './fir
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=1';
-import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat } from './seats.js?v=1';
+import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, personsFor, capacity, suggestJoins } from './seats.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -113,7 +113,7 @@ const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { retu
 $('persons').innerHTML = PERSONS.map(n => `<option>${n}</option>`).join('');
 
 // The counter app keeps each table's unpaid bills in table_status until they are paid.
-let status = {}, known = false, picked = null, current = null, joins = [];
+let status = {}, known = false, picked = null, current = null, joins = [], joinsTouched = false;
 function billsAt(n) {
   const t = status['table_' + n];
   const list = t?.bills ? Object.values(t.bills) : t?.occupied ? [{ seat: '', persons: t.persons }] : [];
@@ -124,8 +124,10 @@ function billsAt(n) {
 // The choice is 'n:SEATS' for a new party, or 'a:SEATS' to add to a bill already open.
 function seating() {
   const bills = billsAt(table), joinedTo = Number(status['table_' + table]?.joinedTo) || 0;
-  const taken = joinedTo ? 'WHOLE' : takenBy(bills), auto = autoSeat(persons, taken);
-  const fresh = auto === null ? [] : [...new Set([auto, ...(taken.length ? [] : ['']), ...freeSeats(taken)])];
+  const taken = joinedTo ? 'WHOLE' : takenBy(bills);
+  if (Number(persons) > personsFor(table).length) persons = String(personsFor(table).length);
+  const auto = autoSeat(persons, taken, table);
+  const fresh = auto === null ? [] : [...new Set([auto, ...(taken.length ? [] : ['']), ...freeSeats(taken, table)])];
   const values = [...fresh.map(s => 'n:' + s), ...bills.map(b => 'a:' + b.seat)];
   const choice = values.includes(picked) ? picked : values[0];
   const seat = choice.slice(2), additional = choice[0] === 'a';
@@ -133,31 +135,42 @@ function seating() {
 }
 function render() {
   if (!TABLES.includes(table)) return;
-  const c = current = seating(), full = c.taken === 'WHOLE' || !freeSeats(c.taken).length;
+  const c = current = seating(), full = c.taken === 'WHOLE' || !freeSeats(c.taken, table).length;
   const option = (v, text) => `<option value="${v}">${text}</option>`;
   $('seat').innerHTML = c.fresh.map(s => option('n:' + s, seatText(s))).join('') + c.bills.map(b => option('a:' + b.seat, 'Add to ' + seatText(b.seat))).join('');
   $('seat').value = c.choice;
   // The seat is worked out from the number of persons and the free seats.
   $('seat').disabled = true;
-  if (c.additional && !PERSONS.map(String).includes(c.guests)) $('persons').add(new Option(c.guests));
+  $('persons').innerHTML = personsFor(table).map(n => `<option>${n}</option>`).join('');
+  if (c.additional && !personsFor(table).includes(c.guests)) $('persons').add(new Option(c.guests));
   $('persons').value = c.additional ? c.guests : persons;
   $('persons').disabled = c.additional;
   const banner = c.joinedTo ? `Joined with Table ${c.joinedTo} — Ordering Additional Items` : full && c.bills.length ? 'Table Occupied — Ordering Additional Items' : c.bills.length ? 'Some seats are taken. Already seated? Add to your bill:' : '';
   $('occupied').textContent = banner; $('occupied').hidden = !banner;
   $('quick').innerHTML = c.bills.filter(b => !(c.additional && b.seat === c.seat)).map(b => `<button type="button" data-add="${b.seat}">+ Add items to ${seatText(b.seat)}</button>`).join('') + (c.additional && c.fresh.length ? '<button type="button" data-new>Order as a new party</button>' : '');
-  const free = freeSeats(c.taken).length;
-  const short = !c.additional && c.bills.length && Number(persons) > free;
-  $('seatNote').textContent = short ? `Only ${free} seat${free === 1 ? '' : 's'} free here. Please check with our staff.` : '';
-  $('seatNote').hidden = !short;
+  const free = freeSeats(c.taken, table).length;
+  const canJoin = canCombine(table) && !c.additional && !c.taken.length && c.seat === '';
+  const others = TABLES.filter(n => canCombine(n) && n !== table);
+  const empty = others.filter(n => !billsAt(n).length && !status['table_' + n]?.occupied);
+  if (!canJoin) joins = [];
+  else {
+    joins = joins.filter(n => empty.includes(n));
+    // Until the customer picks tables, suggest enough free neighbours for the party.
+    if (!joinsTouched) joins = suggestJoins(table, persons, empty);
+  }
+  const over = !c.additional && !c.taken.length && Number(persons) > capacity(table, joins);
+  const short = !c.additional && c.bills.length && Number(persons) > Math.max(free, maxAlone(table) - c.bills.reduce((t, x) => t + Number(x.persons || 0), 0));
+  $('seatNote').textContent = over ? (canCombine(table) ? `Select more tables for ${persons} persons, or please ask our staff.` : `This table seats up to ${maxAlone(table)}.`)
+    : short ? `Only ${free} seat${free === 1 ? '' : 's'} free here. Please check with our staff.`
+    : !c.additional && Number(persons) > (table >= 7 ? 2 : 4) && !joins.length ? 'Extra chairs will be added for your party.' : '';
+  $('seatNote').hidden = !$('seatNote').textContent;
+  c.over = over;
 
-  const canJoin = !c.additional && !c.taken.length && c.seat === '' && Number(persons) >= 5;
-  const empty = TABLES.filter(n => n !== table && !billsAt(n).length && !status['table_' + n]?.joinedTo);
-  joins = canJoin ? joins.filter(n => empty.includes(n)) : [];
   $('joinBox').hidden = !canJoin;
-  $('joins').innerHTML = canJoin ? empty.map(n => { const on = joins.includes(n); return `<button type="button" data-join="${n}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!on && joins.length > 1 ? 'disabled' : ''}>Table ${n}</button>` }).join('') || '<small>No other table is empty.</small>' : '';
+  $('joins').innerHTML = canJoin ? others.map(n => { const on = joins.includes(n), busy = !empty.includes(n); return `<button type="button" data-join="${n}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${busy ? 'disabled' : ''}>Table ${n}${busy ? ' (occupied)' : ''}</button>` }).join('') : '';
   $('send').textContent = c.additional ? 'Send Additional Order' : 'Place Order';
 }
-$('persons').onchange = () => { persons = $('persons').value; picked = null; render() };
+$('persons').onchange = () => { persons = $('persons').value; picked = null; joinsTouched = false; render() };
 $('seat').onchange = () => { picked = $('seat').value; render() };
 
 // The confirmation is kept for this tab, so a refresh cannot send the order again.
@@ -182,10 +195,10 @@ function header() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; history.replaceState(null, '', '?table=' + table); header() }
+  if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; joinsTouched = false; history.replaceState(null, '', '?table=' + table); header() }
   if (b.dataset.add !== undefined) { picked = 'a:' + b.dataset.add; render() }
   if (b.dataset.new !== undefined) { picked = null; render() }
-  if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n].slice(0, 2); render() }
+  if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n]; joinsTouched = true; render() }
 });
 
 $('send').onclick = async () => {
@@ -194,6 +207,7 @@ $('send').onclick = async () => {
   if (!online) return say('You are offline. Check your internet and try again.');
   if (!known) return say('Still checking the table. Please try again in a moment.');
   render();
+  if (current.over) return say($('seatNote').textContent);
   const { seat, guests, additional, joinedTo, taken } = current, target = joinedTo || table, joined = [...joins].sort((a, b) => a - b);
   $('send').disabled = true; say('Sending your order…');
   try {
