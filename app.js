@@ -2,8 +2,8 @@ import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './fir
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=3';
-import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, personsFor, capacity, suggestJoins } from './seats.js?v=2';
-import { menuCard } from './menucard.js?v=1';
+import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
+import { menuCard } from './menucard.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -30,39 +30,25 @@ const matches=(name,category,query)=>{
 };
 const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
 let opened = new Set(), wasSearching = false;
-// Cart lines read as the full dish: "Veg" under "Veg Noodles" shows as "Veg Noodles".
-const fullName = m => {
-  const base = String(m.c || '').replace(/^(non[- ]?)?veg\s+/i, '');
-  return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
-};
-const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
 const drawer = cartBar({ host: $('shop') });
 // Adding keeps the menu still while the cart above it grows.
 customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
 const track = orderTracker($('summary'));
 let orderId = '';
 drawer.footer.append($('send'));
-// The same cooking note as on the page, also offered just above the drawer's button.
-const drawerNote = $('note').cloneNode();
-drawerNote.id = 'drawerNote';
-drawer.sum.before(drawerNote);
-drawerNote.addEventListener('input', () => { $('note').value = drawerNote.value });
-$('note').addEventListener('input', () => { drawerNote.value = $('note').value });
-drawerNote.value = $('note').value;
+// The cooking note lives in the order sheet, with the items.
+const noteBox = Object.assign(document.createElement('input'), { id: 'note', maxLength: 200, placeholder: 'e.g., No sugar in juice, less spicy, no onion', ariaLabel: 'Cooking Note / Instructions (optional)' });
+drawer.sum.before(noteBox);
 function drawCart() {
-  const items = chosen();
-  $('cartBox').hidden = !items.length;
   // The drawer names the category on every line, as in "Veg (Veg Noodles)".
-  drawer.update(items.map(({ id, n, p, q }) => ({ name: isCustom(id) ? n : `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
-  $('cart').innerHTML = items.map(({ id, n, p, q }) => {
-    const name = esc(isCustom(id) ? n : cartName(menu[id]));
-    return `<div class="dish"><span>${q} × ${name}<small>${priceText({ p, q })}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
-  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
+  drawer.update(chosen().map(({ id, n, p, q }) => ({ name: isCustom(id) ? n : `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
 }
 
 // A tap on the Menu Card adds one of that dish.
 const card = menuCard({
   menu: () => loaded ? menu : null, available: id => available(id), label: m => label(m),
+  qty: id => cart[id] || 0,
+  sub: id => { if (cart[id] > 1) cart[id]--; else delete cart[id]; say(); draw() },
   add: id => {
     if ($('shop').hidden || !available(id) || (cart[id] || 0) >= 50) return false;
     cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
@@ -123,7 +109,7 @@ const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { retu
 $('persons').innerHTML = PERSONS.map(n => `<option>${n}</option>`).join('');
 
 // The counter app keeps each table's unpaid bills in table_status until they are paid.
-let status = {}, known = false, picked = null, current = null, joins = [], joinsTouched = false;
+let status = {}, known = false, picked = null, current = null, joins = [];
 function billsAt(n) {
   const t = status['table_' + n];
   const list = t?.bills ? Object.values(t.bills) : t?.occupied ? [{ seat: '', persons: t.persons }] : [];
@@ -135,7 +121,6 @@ function billsAt(n) {
 function seating() {
   const bills = billsAt(table), joinedTo = Number(status['table_' + table]?.joinedTo) || 0;
   const taken = joinedTo ? 'WHOLE' : takenBy(bills);
-  if (Number(persons) > personsFor(table).length) persons = String(personsFor(table).length);
   const auto = autoSeat(persons, taken, table);
   const fresh = auto === null ? [] : [...new Set([auto, ...(taken.length ? [] : ['']), ...freeSeats(taken, table)])];
   const values = [...fresh.map(s => 'n:' + s), ...bills.map(b => 'a:' + b.seat)];
@@ -151,10 +136,6 @@ function render() {
   $('seat').value = c.choice;
   // The seat is worked out from the number of persons and the free seats.
   $('seat').disabled = true;
-  $('persons').innerHTML = personsFor(table).map(n => `<option>${n}</option>`).join('');
-  if (c.additional && !personsFor(table).includes(c.guests)) $('persons').add(new Option(c.guests));
-  $('persons').value = c.additional ? c.guests : persons;
-  $('persons').disabled = c.additional;
   const banner = c.joinedTo ? `Joined with Table ${c.joinedTo} — Ordering Additional Items` : full && c.bills.length ? 'Table Occupied — Ordering Additional Items' : c.bills.length ? 'Some seats are taken. Already seated? Add to your bill:' : '';
   $('occupied').textContent = banner; $('occupied').hidden = !banner;
   $('quick').innerHTML = c.bills.filter(b => !(c.additional && b.seat === c.seat)).map(b => `<button type="button" data-add="${b.seat}">+ Add items to ${seatText(b.seat)}</button>`).join('') + (c.additional && c.fresh.length ? '<button type="button" data-new>Order as a new party</button>' : '');
@@ -162,12 +143,19 @@ function render() {
   const canJoin = canCombine(table) && !c.additional && !c.taken.length && c.seat === '';
   const others = TABLES.filter(n => canCombine(n) && n !== table);
   const empty = others.filter(n => !billsAt(n).length && !status['table_' + n]?.occupied);
-  if (!canJoin) joins = [];
-  else {
-    joins = joins.filter(n => empty.includes(n));
-    // Until the customer picks tables, suggest enough free neighbours for the party.
-    if (!joinsTouched) joins = suggestJoins(table, persons, empty);
+  joins = canJoin ? joins.filter(n => empty.includes(n)) : [];
+  // Without a combined table the party is limited to what this table holds (4 or 6).
+  const most = joins.length ? PERSONS.length : maxAlone(table);
+  if (Number(persons) > most) {
+    persons = String(most);
+    say(`Number of Persons changed to ${most}, the most for Table ${table} on its own.`);
+    return render();
   }
+  const allowed = PERSONS.slice(0, most);
+  $('persons').innerHTML = allowed.map(n => `<option>${n}</option>`).join('');
+  if (c.additional && !allowed.includes(c.guests)) $('persons').add(new Option(c.guests));
+  $('persons').value = c.additional ? c.guests : persons;
+  $('persons').disabled = c.additional;
   const over = !c.additional && !c.taken.length && Number(persons) > capacity(table, joins);
   const short = !c.additional && c.bills.length && Number(persons) > Math.max(free, maxAlone(table) - c.bills.reduce((t, x) => t + Number(x.persons || 0), 0));
   $('seatNote').textContent = over ? (canCombine(table) ? `Select more tables for ${persons} persons, or please ask our staff.` : `This table seats up to ${maxAlone(table)}.`)
@@ -180,7 +168,7 @@ function render() {
   $('joins').innerHTML = canJoin ? others.map(n => { const on = joins.includes(n), busy = !empty.includes(n); return `<button type="button" data-join="${n}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${busy ? 'disabled' : ''}>Table ${n}${busy ? ' (occupied)' : ''}</button>` }).join('') : '';
   $('send').textContent = c.additional ? 'Send Additional Order' : 'Place Order';
 }
-$('persons').onchange = () => { persons = $('persons').value; picked = null; joinsTouched = false; render() };
+$('persons').onchange = () => { persons = $('persons').value; picked = null; render() };
 $('seat').onchange = () => { picked = $('seat').value; render() };
 
 // The confirmation is kept for this tab, so a refresh cannot send the order again.
@@ -205,10 +193,10 @@ function header() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; joinsTouched = false; history.replaceState(null, '', '?table=' + table); header() }
+  if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; history.replaceState(null, '', '?table=' + table); header() }
   if (b.dataset.add !== undefined) { picked = 'a:' + b.dataset.add; render() }
   if (b.dataset.new !== undefined) { picked = null; render() }
-  if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n]; joinsTouched = true; render() }
+  if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n]; render() }
 });
 
 $('send').onclick = async () => {
@@ -240,7 +228,7 @@ $('send').onclick = async () => {
       return send(old);
     });
     const receipt = JSON.stringify({ id, table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount, note });
-    cart = {}; extra = []; drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; noteBox.value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
   } catch { say('Your order was not sent. Please tell our staff.') }

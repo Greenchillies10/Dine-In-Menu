@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Table Order</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&display=swap">
 <meta name="theme-color" content="#14603a">
 <style>
 :root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
@@ -28,7 +30,7 @@ body.searching{padding-bottom:50vh}
 .badge{display:inline-block;background:var(--leaf);color:var(--on);border-radius:30px;padding:6px 18px;font-size:1.3rem;font-weight:800;margin-bottom:10px}
 #tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
 #occupied{border:2px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:10px;font-weight:800;color:var(--leaf)}
-.subtotal{display:flex;justify-content:space-between;font-weight:800;padding-top:8px}#cartBox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
+
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
 #quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#joins button.on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}#seatNote{margin-bottom:8px}
 .tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
@@ -36,6 +38,8 @@ body.searching{padding-bottom:50vh}
 #done{overflow:hidden}
 .missing{outline:3px solid var(--red);outline-offset:2px}
 select:disabled{opacity:.75;cursor:default}
+/* Keep the page's heading and small-text colours off the Menu Card. */
+#mc h1{color:inherit}#mc small{display:inline;color:inherit}
 </style>
 <main>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
@@ -45,8 +49,7 @@ select:disabled{opacity:.75;cursor:default}
   <div id="personsBox"><label for="persons">Number of Persons</label><select id="persons"></select></div>
   <label for="seat">Seat / Table</label><select id="seat"></select>
   <small id="seatNote" hidden></small>
-  <div id="joinBox" hidden><div>Combine tables <small>Tables 6 to 10 can be joined. Occupied tables cannot be picked.</small></div><div id="joins"></div></div><div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
-  <input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)"></div></div>
+  <div id="joinBox" hidden><div>Combine tables <small>Tables 6 to 10 can be joined. Occupied tables cannot be picked.</small></div><div id="joins"></div></div></div>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
  <button class="go" id="send" type="button">Place Order</button>
@@ -69,5 +72,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </html>
