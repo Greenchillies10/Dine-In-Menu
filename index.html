@@ -29,11 +29,11 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 .find{display:flex;gap:6px;margin-bottom:6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);padding:6px 0;scroll-margin-top:env(safe-area-inset-top,0px)}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 body.searching{padding-bottom:50vh}
 .badge{display:inline-block;background:var(--leaf);color:var(--on);border-radius:30px;padding:6px 18px;font-size:1.3rem;font-weight:800;margin-bottom:10px}
-#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:rgba(28,59,43,.14);color:var(--ink);border:2px solid var(--gold)}
 #occupied{border:2px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:10px;font-weight:800;color:var(--leaf)}
 
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
-#quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#joins button.on{background:var(--leaf);border-color:var(--leaf);color:var(--on)}#seatNote{margin-bottom:8px}
+#quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#joins button.on{background:rgba(28,59,43,.14);color:var(--ink);border:2px solid var(--gold)}#seatNote{margin-bottom:8px}
 .tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
@@ -41,13 +41,13 @@ body.searching{padding-bottom:50vh}
 select:disabled{opacity:.75;cursor:default}
 /* Keep the page's heading and small-text colours off the Menu Card. */
 #mc h1{color:inherit}#mc small{display:inline;color:inherit}
-#rows button{display:block;width:100%;min-height:54px;margin:0 0 10px;padding:10px 16px;text-align:left;background:var(--leaf);color:var(--on);border:2px solid var(--leaf)}
-#listToggle:after{content:"▶";float:right}#listToggle[aria-expanded=true]:after{content:"▼"}
-#brand{text-align:center;color:var(--gold);margin:2px 0 12px}#brand svg{display:block;width:100%;max-width:250px;margin:auto}
-#brand h1{font:400 2.7rem/1.2 'Great Vibes',cursive;color:var(--leaf);margin:0}html.classic #brand{display:none}
+#rows button{display:flex;align-items:center;gap:8px;width:100%;min-height:54px;margin:0 0 10px;padding:10px 16px;text-align:left;font-family:system-ui,sans-serif;text-transform:none;background:var(--bg);color:var(--ink);border:1.5px solid var(--gold)}
+#rows button:active,#rows button[aria-expanded=true]{background:rgba(28,59,43,.14);color:var(--ink);border:2px solid var(--gold)}
+#rows button[data-count]::before{content:attr(data-count);order:1;margin-left:auto;font-size:.78rem;white-space:nowrap;padding:1px 9px;border:1px solid var(--gold);border-radius:20px;background:#9a7b3e29}
+#listToggle::after{content:"▶";order:2;margin-left:auto}#listToggle[aria-expanded=true]::after{content:"▼"}#listToggle[data-count]::after{margin-left:0}
+#brand{text-align:left;margin:4px 0 12px}#brand h1{font:600 1.7rem/1.2 'Cinzel',Georgia,serif;letter-spacing:.04em;color:var(--leaf);margin:0}#brand p{margin:2px 0 0;color:var(--mute)}html.classic #brand{display:none}
 html:not(.classic) .box{border-color:var(--gold)}
 html:not(.classic) :is(input,select,button){border-color:var(--gold)}
-html:not(.classic) #rows button{border-color:var(--gold)}
 html:not(.classic) :is(h2,.badge){font-family:'Cinzel',Georgia,serif}
 html:not(.classic) #cartBar{border:2px solid var(--gold)}
 html:not(.classic) :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -57,7 +57,7 @@ html:not(.classic) :focus-visible{outline:3px solid var(--gold);outline-offset:2
 try { if (localStorage.getItem('customerTheme') === 'classic') { document.documentElement.classList.add('classic'); document.querySelector('meta[name=theme-color]').content = '#14603a' } } catch {}
 </script>
 <main>
-<header id="brand"><svg viewBox="0 0 500 190" fill="none" stroke="#9A7B3E" stroke-width="3" aria-hidden="true"><path d="M205 100C180 122 155 100 118 94C80 88 55 112 32 103C14 95 18 72 34 74C46 76 45 92 33 89M150 101C142 72 115 64 92 68C102 94 124 106 150 101ZM112 75L140 95M90 94C62 90 42 104 34 120C60 126 82 114 90 94ZM52 112L82 98"/><path d="M205 100C180 122 155 100 118 94C80 88 55 112 32 103C14 95 18 72 34 74C46 76 45 92 33 89M150 101C142 72 115 64 92 68C102 94 124 106 150 101ZM112 75L140 95M90 94C62 90 42 104 34 120C60 126 82 114 90 94ZM52 112L82 98" transform="matrix(-1 0 0 1 500 0)"/><path d="M232 55C222 90 250 120 218 172C252 160 276 118 276 82C276 58 262 46 250 46C240 46 232 49 232 55Q251 46 274 57M250 46C246 22 258 10 275 8"/></svg><h1>Green Chillies</h1></header>
+<header id="brand"><h1>GREEN CHILLIES</h1><p>Dine-In Menu</p></header>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
 <div id="shop" hidden>
  <div class="box"><div class="badge" id="badge"></div>
@@ -89,5 +89,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </html>

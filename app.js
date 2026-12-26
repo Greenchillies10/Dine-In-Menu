@@ -40,6 +40,8 @@ drawer.footer.append($('send'));
 const noteBox = Object.assign(document.createElement('input'), { id: 'note', maxLength: 200, placeholder: 'e.g., No sugar in juice, less spicy, no onion', ariaLabel: 'Cooking Note / Instructions (optional)' });
 drawer.sum.before(noteBox);
 function drawCart() {
+  const count = chosen().reduce((t, i) => t + i.q, 0);
+  document.querySelectorAll('#rows button').forEach(b => count ? b.dataset.count = `${count} selected` : delete b.dataset.count);
   // The drawer names the category on every line, as in "Veg (Veg Noodles)".
   drawer.update(chosen().map(({ id, n, p, q }) => ({ name: isCustom(id) ? n : `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
 }
@@ -54,6 +56,12 @@ const card = menuCard({
     cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
   }
 });
+// Highlights the Menu Card button while the card is open.
+const mcState = open => $('mcOpen').setAttribute('aria-expanded', open);
+$('mcOpen').addEventListener('click', () => mcState(true));
+document.getElementById('mc').addEventListener('close', () => mcState(false));
+// iOS Safari shows :active only when a touch listener exists.
+document.addEventListener('touchstart', () => {}, { passive: true });
 function draw() {
   if (!loaded) return;
   card.refresh();
