@@ -5,10 +5,11 @@
 <title>Table Order</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&display=swap">
-<meta name="theme-color" content="#14603a">
+<meta name="theme-color" content="#FAF6EE">
 <style>
-:root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
+:root{color-scheme:light;--bg:#FAF6EE;--card:#FFFDF8;--ink:#1C3B2B;--mute:#6a6552;--line:#d8ccae;--leaf:#1C3B2B;--on:#FAF6EE;--red:#b3261e;--gold:#9A7B3E}
+html.classic{color-scheme:normal;--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
+@media(prefers-color-scheme:dark){html.classic{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:620px;margin:auto;padding:12px 12px 140px}h1{color:var(--leaf);margin:4px 0 10px}h2{font-size:1.1rem;margin:0 0 8px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
@@ -40,8 +41,23 @@ body.searching{padding-bottom:50vh}
 select:disabled{opacity:.75;cursor:default}
 /* Keep the page's heading and small-text colours off the Menu Card. */
 #mc h1{color:inherit}#mc small{display:inline;color:inherit}
+#rows button{display:block;width:100%;min-height:54px;margin:0 0 10px;padding:10px 16px;text-align:left;background:var(--leaf);color:var(--on);border:2px solid var(--leaf)}
+#listToggle:after{content:"▶";float:right}#listToggle[aria-expanded=true]:after{content:"▼"}
+#brand{text-align:center;color:var(--gold);margin:2px 0 12px}#brand svg{display:block;width:100%;max-width:250px;margin:auto}
+#brand h1{font:400 2.7rem/1.2 'Great Vibes',cursive;color:var(--leaf);margin:0}html.classic #brand{display:none}
+html:not(.classic) .box{border-color:var(--gold)}
+html:not(.classic) :is(input,select,button){border-color:var(--gold)}
+html:not(.classic) #rows button{border-color:var(--gold)}
+html:not(.classic) :is(h2,.badge){font-family:'Cinzel',Georgia,serif}
+html:not(.classic) #cartBar{border:2px solid var(--gold)}
+html:not(.classic) :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </style>
+<script>
+// Last known theme, applied before the page paints.
+try { if (localStorage.getItem('customerTheme') === 'classic') { document.documentElement.classList.add('classic'); document.querySelector('meta[name=theme-color]').content = '#14603a' } } catch {}
+</script>
 <main>
+<header id="brand"><svg viewBox="0 0 500 190" fill="none" stroke="#9A7B3E" stroke-width="3" aria-hidden="true"><path d="M205 100C180 122 155 100 118 94C80 88 55 112 32 103C14 95 18 72 34 74C46 76 45 92 33 89M150 101C142 72 115 64 92 68C102 94 124 106 150 101ZM112 75L140 95M90 94C62 90 42 104 34 120C60 126 82 114 90 94ZM52 112L82 98"/><path d="M205 100C180 122 155 100 118 94C80 88 55 112 32 103C14 95 18 72 34 74C46 76 45 92 33 89M150 101C142 72 115 64 92 68C102 94 124 106 150 101ZM112 75L140 95M90 94C62 90 42 104 34 120C60 126 82 114 90 94ZM52 112L82 98" transform="matrix(-1 0 0 1 500 0)"/><path d="M232 55C222 90 250 120 218 172C252 160 276 118 276 82C276 58 262 46 250 46C240 46 232 49 232 55Q251 46 274 57M250 46C246 22 258 10 275 8"/></svg><h1>Green Chillies</h1></header>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
 <div id="shop" hidden>
  <div class="box"><div class="badge" id="badge"></div>
@@ -50,7 +66,8 @@ select:disabled{opacity:.75;cursor:default}
   <label for="seat">Seat / Table</label><select id="seat"></select>
   <small id="seatNote" hidden></small>
   <div id="joinBox" hidden><div>Combine tables <small>Tables 6 to 10 can be joined. Occupied tables cannot be picked.</small></div><div id="joins"></div></div></div>
- <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
+ <div id="rows"><button type="button" id="listToggle" aria-expanded="false" aria-controls="listPanel">🔍 Quick Search &amp; Category List</button></div>
+ <div class="box" id="listPanel" hidden><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
  <button class="go" id="send" type="button">Place Order</button>
 </div>
@@ -72,5 +89,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=19"></script>
+<script type="module" src="app.js?v=20"></script>
 </html>

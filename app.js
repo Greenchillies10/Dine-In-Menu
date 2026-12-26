@@ -3,7 +3,7 @@ import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=3';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
-import { menuCard } from './menucard.js?v=2';
+import { menuCard } from './menucard.js?v=3';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -104,6 +104,20 @@ document.addEventListener('click', e => {
   if (now) scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
 });
 $('find').addEventListener('input', draw);
+// The list only shows and hides. It shares the same cart as the Menu Card.
+$('listToggle').onclick = () => {
+  const show = $('listPanel').hidden;
+  $('listPanel').hidden = !show;
+  $('listToggle').setAttribute('aria-expanded', show);
+  if (!show) { $('find').blur(); document.body.classList.remove('searching') }
+};
+// The counter switches the look live: public_config/customerTheme = "premium" or "classic".
+const applyTheme = value => {
+  const theme = value === 'classic' ? 'classic' : 'premium';
+  document.documentElement.classList.toggle('classic', theme === 'classic');
+  document.querySelector('meta[name=theme-color]').content = theme === 'classic' ? '#14603a' : '#FAF6EE';
+  try { localStorage.setItem('customerTheme', theme) } catch {}
+};
 let table = Number(new URLSearchParams(location.search).get('table')), persons = '1';
 const saved = k => { try { return sessionStorage.getItem(k) || '' } catch { return '' } };
 $('persons').innerHTML = PERSONS.map(n => `<option>${n}</option>`).join('');
@@ -241,7 +255,7 @@ $('close').onclick = () => {
 };
 
 header();
-const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
+const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true; say(text) };
 if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
@@ -249,6 +263,7 @@ else try {
   database = db.getDatabase(app.initializeApp(firebaseConfig));
   notify = createNotifier(db, database);
   track(orderId, api, database);
+  db.onValue(db.ref(database, 'public_config/customerTheme'), s => applyTheme(s.val()), () => applyTheme('premium'));
   const seen = value => { status = value || {}; known = true; render() };
   db.onValue(db.ref(database, 'table_status'), s => seen(s.val()), () => seen(null));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
