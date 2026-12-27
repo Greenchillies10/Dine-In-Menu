@@ -3,7 +3,7 @@ import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=3';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
-import { menuCard } from './menucard.js?v=3';
+import { menuCard } from './menucard.js?v=4';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -38,7 +38,24 @@ let orderId = '';
 drawer.footer.append($('send'));
 // The cooking note lives in the order sheet, with the items.
 const noteBox = Object.assign(document.createElement('input'), { id: 'note', maxLength: 200, placeholder: 'e.g., No sugar in juice, less spicy, no onion', ariaLabel: 'Cooking Note / Instructions (optional)' });
-drawer.sum.before(noteBox);
+const chips = Object.assign(document.createElement('div'), { id: 'chips' });
+const PREFS = ['Less Spicy', 'Extra Spicy', 'No Onion/Garlic'];
+const notes = () => noteBox.value.split(',').map(s => s.trim()).filter(Boolean);
+const drawChips = () => { const have = notes(); chips.innerHTML = PREFS.map(p => `<button type="button" data-pref="${p}" class="${have.includes(p) ? 'on' : ''}" aria-pressed="${have.includes(p)}">${p}</button>`).join('') };
+chips.onclick = e => {
+  const p = e.target.closest('[data-pref]')?.dataset.pref;
+  if (!p) return;
+  const have = notes(), drop = p === 'Less Spicy' ? 'Extra Spicy' : p === 'Extra Spicy' ? 'Less Spicy' : '';
+  const next = (have.includes(p) ? have.filter(x => x !== p) : [...have.filter(x => x !== drop), p]).join(', ');
+  if (next.length <= noteBox.maxLength) noteBox.value = next;
+  drawChips();
+};
+noteBox.oninput = drawChips;
+drawChips();
+const prep = Object.assign(document.createElement('div'), { id: 'prep', hidden: true });
+let prepOn = false, prepTime = '';
+const drawPrep = () => { prep.hidden = !prepOn; prep.textContent = `⏱ Estimated Preparation Time: ${prepTime || '15–20'} mins` };
+drawer.sum.before(prep, chips, noteBox);
 function drawCart() {
   const count = chosen().reduce((t, i) => t + i.q, 0);
   document.querySelectorAll('#rows button').forEach(b => count ? b.dataset.count = `${count} selected` : delete b.dataset.count);
@@ -47,7 +64,11 @@ function drawCart() {
 }
 
 // A tap on the Menu Card adds one of that dish.
+const mcOpen = Object.assign(document.createElement('button'), { type: 'button', id: 'mcOpen', textContent: '📖 Browse Menu Card' });
+$('rows').prepend(mcOpen);
 const card = menuCard({
+  button: mcOpen, view: () => drawer.open(),
+  summary: () => { const list = chosen(); return { count: list.reduce((t, i) => t + i.q, 0), sum: total(), unpriced: list.some(i => !(i.p > 0)) } },
   menu: () => loaded ? menu : null, available: id => available(id), label: m => label(m),
   qty: id => cart[id] || 0,
   sub: id => { if (cart[id] > 1) cart[id]--; else delete cart[id]; say(); draw() },
@@ -56,10 +77,6 @@ const card = menuCard({
     cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
   }
 });
-// Highlights the Menu Card button while the card is open.
-const mcState = open => $('mcOpen').setAttribute('aria-expanded', open);
-$('mcOpen').addEventListener('click', () => mcState(true));
-document.getElementById('mc').addEventListener('close', () => mcState(false));
 // iOS Safari shows :active only when a touch listener exists.
 document.addEventListener('touchstart', () => {}, { passive: true });
 function draw() {
@@ -75,6 +92,9 @@ function draw() {
   const dishes = Object.entries(menu)
     .filter(([, m]) => !m.catOff && matches(m.n, m.c, $('find').value))
     .sort(([, a], [, b]) => order(a) - order(b));
+  const left = $('jump').scrollLeft;
+  $('jump').innerHTML = categories.filter(c => Object.values(menu).some(m => m.c === c && !m.catOff)).map(c => `<button type="button" data-jump="${esc(c)}" class="${!searching && opened.has(c) ? 'on' : ''}">${esc(c)}</button>`).join('');
+  $('jump').scrollLeft = left;
   const row = ([id, m]) => {
     const q = cart[id] || 0, out = !available(id);
     const controls = out ? '<small>Out of stock</small>'
@@ -112,6 +132,14 @@ document.addEventListener('click', e => {
   if (now) scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
 });
 $('find').addEventListener('input', draw);
+$('jump').addEventListener('click', e => {
+  const name = e.target.closest('[data-jump]')?.dataset.jump;
+  if (name === undefined) return;
+  $('find').value = ''; $('find').blur(); document.body.classList.remove('searching');
+  wasSearching = false; opened = new Set([name]); draw();
+  const head = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
+  if (head) scrollBy({ top: head.getBoundingClientRect().top - $('jump').parentElement.offsetHeight - 4, behavior: 'smooth' });
+});
 // The list only shows and hides. It shares the same cart as the Menu Card.
 $('listToggle').onclick = () => {
   const show = $('listPanel').hidden;
@@ -188,6 +216,7 @@ function render() {
 
   $('joinBox').hidden = !canJoin;
   $('joins').innerHTML = canJoin ? others.map(n => { const on = joins.includes(n), busy = !empty.includes(n); return `<button type="button" data-join="${n}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${busy ? 'disabled' : ''}>Table ${n}${busy ? ' (occupied)' : ''}</button>` }).join('') : '';
+  $('pills').innerHTML = [...$('persons').options].map(o => { const on = o.value === $('persons').value; return `<button type="button" data-person="${o.value}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${$('persons').disabled ? 'disabled' : ''}>${o.value}</button>` }).join('');
   $('send').textContent = c.additional ? 'Send Additional Order' : 'Place Order';
 }
 $('persons').onchange = () => { persons = $('persons').value; picked = null; render() };
@@ -216,7 +245,8 @@ function header() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.table) { table = Number(b.dataset.table); picked = null; joins = []; history.replaceState(null, '', '?table=' + table); header() }
-  if (b.dataset.add !== undefined) { picked = 'a:' + b.dataset.add; render() }
+  if (b.dataset.add !== undefined && b.closest('#quick')) { picked = 'a:' + b.dataset.add; render() }
+  if (b.dataset.person) { persons = b.dataset.person; picked = null; render() }
   if (b.dataset.new !== undefined) { picked = null; render() }
   if (b.dataset.join) { const n = Number(b.dataset.join); joins = joins.includes(n) ? joins.filter(x => x !== n) : [...joins, n]; render() }
 });
@@ -250,7 +280,7 @@ $('send').onclick = async () => {
       return send(old);
     });
     const receipt = JSON.stringify({ id, table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount, note });
-    cart = {}; extra = []; noteBox.value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; noteBox.value = ''; drawChips(); opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
   } catch { say('Your order was not sent. Please tell our staff.') }
@@ -272,6 +302,8 @@ else try {
   notify = createNotifier(db, database);
   track(orderId, api, database);
   db.onValue(db.ref(database, 'public_config/customerTheme'), s => applyTheme(s.val()), () => applyTheme('premium'));
+  db.onValue(db.ref(database, 'public_config/prepTimerEnabled'), s => { prepOn = s.val() === true || s.val() === 'true'; drawPrep() }, () => {});
+  db.onValue(db.ref(database, 'public_config/prepTimeMinutes'), s => { prepTime = String(s.val() || ''); drawPrep() }, () => {});
   const seen = value => { status = value || {}; known = true; render() };
   db.onValue(db.ref(database, 'table_status'), s => seen(s.val()), () => seen(null));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);

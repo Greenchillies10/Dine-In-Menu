@@ -29,11 +29,11 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 .find{display:flex;gap:6px;margin-bottom:6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);padding:6px 0;scroll-margin-top:env(safe-area-inset-top,0px)}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
 body.searching{padding-bottom:50vh}
 .badge{display:inline-block;background:var(--leaf);color:var(--on);border-radius:30px;padding:6px 18px;font-size:1.3rem;font-weight:800;margin-bottom:10px}
-#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#tables .on{background:rgba(28,59,43,.14);color:var(--ink);border:2px solid var(--gold)}
+#tables{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 #occupied{border:2px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:10px;font-weight:800;color:var(--leaf)}
 
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
-#quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#joins button.on{background:rgba(28,59,43,.14);color:var(--ink);border:2px solid var(--gold)}#seatNote{margin-bottom:8px}
+#quick button{width:100%;margin-bottom:8px;border-color:var(--leaf);color:var(--leaf)}#joins{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#seatNote{margin-bottom:8px}
 .tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
@@ -51,6 +51,11 @@ html:not(.classic) :is(input,select,button){border-color:var(--gold)}
 html:not(.classic) :is(h2,.badge){font-family:'Cinzel',Georgia,serif}
 html:not(.classic) #cartBar{border:2px solid var(--gold)}
 html:not(.classic) :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#pills,#chips,#jump{display:flex;gap:6px}#pills,#chips{flex-wrap:wrap;margin:4px 0 8px}#pills button{min-width:48px}
+:is(#pills,#chips,#jump) button{border-radius:30px}
+:is(#tables,#joins,#pills,#chips,#jump) button.on,#tables button:active{background:#1C3B2B;color:#FFF;border-color:#1C3B2B}
+.find{flex-wrap:wrap}#jump{flex-basis:100%;min-width:0;overflow-x:auto;scrollbar-width:none}#jump button{flex:none;width:auto;padding:0 14px;white-space:nowrap}
+#prep{border:1px solid #9A7B3E;background:#9A7B3E22;border-radius:8px;padding:8px 12px;margin-top:8px;text-align:center}
 </style>
 <script>
 // Last known theme, applied before the page paints.
@@ -62,12 +67,12 @@ try { if (localStorage.getItem('customerTheme') === 'classic') { document.docume
 <div id="shop" hidden>
  <div class="box"><div class="badge" id="badge"></div>
   <div id="occupied" role="status" hidden></div><div id="quick"></div>
-  <div id="personsBox"><label for="persons">Number of Persons</label><select id="persons"></select></div>
+  <div id="personsBox"><label for="persons">Number of Persons</label><select id="persons" hidden></select><div id="pills" role="group" aria-label="Number of Persons"></div></div>
   <label for="seat">Seat / Table</label><select id="seat"></select>
   <small id="seatNote" hidden></small>
   <div id="joinBox" hidden><div>Combine tables <small>Tables 6 to 10 can be joined. Occupied tables cannot be picked.</small></div><div id="joins"></div></div></div>
  <div id="rows"><button type="button" id="listToggle" aria-expanded="false" aria-controls="listPanel">🔍 Quick Search &amp; Category List</button></div>
- <div class="box" id="listPanel" hidden><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
+ <div class="box" id="listPanel" hidden><div class="find"><div id="jump" role="group" aria-label="Jump to category"></div><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
  <button class="go" id="send" type="button">Place Order</button>
 </div>
@@ -89,5 +94,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=21"></script>
+<script type="module" src="app.js?v=22"></script>
 </html>
