@@ -1,5 +1,5 @@
 // Full-screen Menu Card, built from the live /public_menu data the app already holds.
-export function menuCard({ menu, available, add, label, qty, sub, button, summary, view }) {
+export function menuCard({ menu, available, add, label, qty, sub, totals, viewCart }) {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const low = s => String(s || '').toLowerCase().replace(/chilly/g, 'chilli').replace(/\s+/g, ' ').trim();
   const key = s => low(s).replace(/\b(wraps?|rolls?)\b/g, '').split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
@@ -7,12 +7,14 @@ export function menuCard({ menu, available, add, label, qty, sub, button, summar
 #mc{width:100%;max-width:900px;height:100%;height:100dvh;max-height:none;margin:auto;padding:0;border:0;background:#FAF6EE;color:#1C3B2B;overflow:auto;font:400 16px/1.35 'Crimson Text',Georgia,serif}
 #mc *{font-weight:400}
 #mc button{font:inherit;color:inherit;background:none;border:0;border-radius:0;margin:0;padding:0;min-height:34px}
-#mc .mcbar{position:sticky!important;top:0!important;bottom:auto!important;z-index:2;display:flex;background:#FAF6EE;border-bottom:1px solid #9A7B3E;padding:env(safe-area-inset-top,0px) 0 0;margin:0}
-#mc .mcbar button{flex:1;min-width:0;min-height:48px;font-size:14px}#mc .mcbar [data-shut]{flex:0 0 48px;font-size:24px}
-#mc .sec,#mc .cover{margin:10px 8px;padding:22px 12px;border:1px solid #9A7B3E;outline:1px solid #9A7B3E88;outline-offset:4px;scroll-margin-top:60px}
+#mc nav{position:sticky!important;top:0!important;bottom:auto!important;z-index:2;display:flex;background:#FAF6EE;border-bottom:1px solid #9A7B3E;padding:env(safe-area-inset-top,0px) 0 0;margin:0}
+#mc nav button{flex:1;min-width:0;min-height:48px;font-size:14px}#mc nav [data-shut]{flex:none;align-self:center;margin:0 6px 0 2px;min-height:38px;padding:0 12px;white-space:nowrap;background:#FFFFFF;border:1px solid #9A7B3E;border-radius:22px;font-weight:600}
+#mcCart{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:596px;margin:auto;z-index:3}#mc #mcCart{display:flex;justify-content:space-between;align-items:center;gap:10px;width:auto;min-height:56px;padding:8px 16px;background:#1C3B2B;color:#FFFFFF;border-radius:14px;box-shadow:0 6px 20px #0005;font-weight:600;font-size:18px}#mc #mcCart[hidden]{display:none}
+#mc .pulse{animation:mcPulse .6s ease-out}@keyframes mcPulse{0%{box-shadow:0 0 0 0 #C9A24Bcc;background:#C9A24B66}100%{box-shadow:0 0 0 10px #C9A24B00}}@media(prefers-reduced-motion:reduce){#mc .pulse{animation:none}}
+#mc section,#mc .cover{background:#FFFFFF;margin:10px 8px;padding:22px 12px;border:1px solid #9A7B3E;outline:1px solid #9A7B3E88;outline-offset:4px;scroll-margin-top:60px}
 #mc .cover{min-height:85vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#9A7B3E}
 #mc .cover small{font:400 12px 'Cinzel',serif;letter-spacing:.4em}#mc .cover svg{width:100%;max-width:440px}
-#mc h1{color:#9A7B3E;font:400 clamp(48px,15vw,88px)/1.3 'Great Vibes',cursive;margin:0}
+#mc h1{font:400 clamp(48px,15vw,88px)/1.3 'Great Vibes',cursive;margin:0}
 #mc .cover i{font-size:20px;color:#1C3B2B}#mc .cover strong{font:600 20px 'Cinzel',serif;letter-spacing:.5em;color:#1C3B2B;margin:56px 0 18px}
 #mc h2{font:600 26px 'Cinzel',serif;font-variant:small-caps;text-align:center;margin:0}
 #mc .rule{display:flex;align-items:center;gap:8px;width:200px;margin:8px auto 18px;color:#9A7B3E;font-size:10px}#mc .rule:before,#mc .rule:after{content:'';flex:1;border-top:1px solid #9A7B3E}
@@ -23,32 +25,35 @@ export function menuCard({ menu, available, add, label, qty, sub, button, summar
 #mc table{width:100%;border-collapse:collapse}#mc th,#mc td{font-size:15px;padding:2px 1px;text-align:center;border-bottom:1px solid #9A7B3E44}
 #mc tr:first-child th{font-size:13px;font-style:italic}#mc .wide tr:first-child th{font-weight:600;font-style:normal}#mc tr th:first-child{text-align:left}
 #mc td>button{width:100%}
-#mc .row{display:flex;flex-wrap:nowrap;gap:0;align-items:center}#mc .wide{margin:0}#mc .item{flex:1;display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left;font-size:15px;padding:0 4px}
+#mc .row{display:flex;align-items:center}#mc .item{flex:1;display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left;font-size:15px;padding:0 4px}
 #mc .sel{background:#e4ecd6;box-shadow:inset 0 0 0 1px #9A7B3E;border-radius:4px}
 #mc em{font-style:normal;font-size:12px;background:#1C3B2B;color:#FAF6EE;border-radius:9px;padding:0 6px;margin-left:5px;white-space:nowrap}
 #mc [data-sub]{min-width:30px;font-size:22px;color:#9A7B3E}
 #mc .out{opacity:.45;text-decoration:line-through}
 #mc .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1f8a3b;margin-right:4px}#mc .dot.n{background:#b3261e}
-#mcToast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;padding:10px;text-align:center;background:#1C3B2B;color:#FAF6EE;border-radius:8px}#mcToast:empty{display:none}#mc .mcbar{display:grid;grid-template-columns:repeat(3,1fr)}#mc .mcbar [data-shut]{grid-row:1;grid-column:1/-1;justify-self:end;font-size:14px;min-height:40px;margin:6px 8px 0;padding:0 16px;border:1px solid #9A7B3E;border-radius:30px}
-#mc .sec,#mc .cover{scroll-margin-top:110px}#mcToast{z-index:4;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-#mc .pulse{animation:mcp .5s ease-out;border-radius:4px}@keyframes mcp{from{background:#9A7B3E55;box-shadow:0 0 0 0 #9A7B3E}to{box-shadow:0 0 0 8px #9A7B3E00}}@media(prefers-reduced-motion:reduce){#mc .pulse{animation:none}}
-#mc .mcorder{position:fixed;z-index:3;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:596px;margin:auto}#mc .mcorder button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;padding:0 16px;background:#1C3B2B;color:#fff;border-radius:14px;box-shadow:0 6px 20px #0005;font-size:18px}</style>`);
+#mcToast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:4;max-width:420px;margin:auto;padding:10px;text-align:center;background:#1C3B2B;color:#FAF6EE;border-radius:8px}#mcToast:empty{display:none}</style>`);
 
   // Chilli emblem with a leaf vine on each side, as on the printed cover.
   const vine = 'M205 100C180 122 155 100 118 94C80 88 55 112 32 103C14 95 18 72 34 74C46 76 45 92 33 89M150 101C142 72 115 64 92 68C102 94 124 106 150 101ZM112 75L140 95M90 94C62 90 42 104 34 120C60 126 82 114 90 94ZM52 112L82 98';
   const dlg = document.createElement('dialog');
   dlg.id = 'mc';
   dlg.setAttribute('aria-label', 'Menu Card');
-  dlg.innerHTML = `<div class="mcbar"><button type="button" data-go="0">Starters &amp; Soups</button><button type="button" data-go="1">Main Course</button><button type="button" data-go="2">Quick Bites &amp; Drinks</button><button type="button" data-shut>✕ Close Menu</button></div>
+  dlg.innerHTML = `<nav><button type="button" data-go="0">Starters &amp; Soups</button><button type="button" data-go="1">Main Course</button><button type="button" data-go="2">Quick Bites &amp; Drinks</button><button type="button" data-shut>✕ Close Menu</button></nav>
 <header class="cover"><small>A PLACE FOR GOOD FOOD</small><svg viewBox="0 0 500 190" fill="none" stroke="#9A7B3E" stroke-width="2" aria-hidden="true"><path d="${vine}"/><path d="${vine}" transform="matrix(-1 0 0 1 500 0)"/><path d="M232 55C222 90 250 120 218 172C252 160 276 118 276 82C276 58 262 46 250 46C240 46 232 49 232 55Q251 46 274 57M250 46C246 22 258 10 275 8M252 66C272 86 270 118 254 142"/></svg><h1>Green Chillies</h1><div class="rule">◆</div><i>Malabar flavours, from grill to wok</i><strong>MENU</strong><small>GOOD FOOD • WARM HOSPITALITY</small></header>
-<div id="mcBody"></div><div id="mcToast" role="status"></div><div class="mcorder" hidden><button type="button" data-view></button></div>`;
+<div id="mcBody"></div><div id="mcToast" role="status"></div><button type="button" id="mcCart" hidden><span></span><span>View Cart ▲</span></button>`;
   document.body.append(dlg);
-  const open = button;
+  const open = document.createElement('button');
+  open.type = 'button'; open.id = 'mcOpen'; open.textContent = '📖 Menu Card';
+  document.getElementById('shop').prepend(open);
+
+  function cartLine() {
+    const bar = dlg.querySelector('#mcCart'), t = totals();
+    bar.hidden = !t.count;
+    bar.firstChild.textContent = `${t.count} item${t.count === 1 ? '' : 's'} · ₹${t.sum.toLocaleString('en-IN')}${t.unpriced ? ' +' : ''}`;
+  }
 
   function render() {
-    const { count, sum, unpriced } = summary(), bar = dlg.querySelector('.mcorder');
-    bar.hidden = !count;
-    bar.firstChild.innerHTML = `<span>${count} item${count === 1 ? '' : 's'} · ₹${sum.toLocaleString('en-IN')}${unpriced ? ' +' : ''}</span><span>View Order</span>`;
+    cartLine();
     const data = menu();
     const body = dlg.querySelector('#mcBody');
     if (!data) return body.innerHTML = '<p style="text-align:center">Loading the menu…</p>';
@@ -107,8 +112,8 @@ export function menuCard({ menu, available, add, label, qty, sub, button, summar
     ];
     const other = list('Other Specials', all.filter(m => !used.has(m.id)), m => `${m.n} (${m.c})`);
     const scrolls = [...body.querySelectorAll('.card')].map(c => c.scrollLeft);
-    body.innerHTML = sections.map(([t, html]) => `<div class="sec"><h2>${esc(t)}</h2><div class="rule">◆</div><div class="grid">${html}</div></div>`).join('')
-      + (other ? `<div class="sec"><div class="grid">${other}</div></div>` : '') + '<div style="height:80px"></div>';
+    body.innerHTML = sections.map(([t, html]) => `<section><h2>${esc(t)}</h2><div class="rule">◆</div><div class="grid">${html}</div></section>`).join('')
+      + (other ? `<section><div class="grid">${other}</div></section>` : '') + '<div style="height:80px"></div>';
     body.querySelectorAll('.card').forEach((c, i) => c.scrollLeft = scrolls[i] || 0);
   }
 
@@ -120,15 +125,15 @@ export function menuCard({ menu, available, add, label, qty, sub, button, summar
     const b = e.target.closest('button');
     if (!b) return;
     if ('shut' in b.dataset) return dlg.close();
-    if ('view' in b.dataset) { dlg.close(); return view() }
-    if (b.dataset.go) return dlg.querySelectorAll('.sec')[b.dataset.go]?.scrollIntoView({ behavior: 'smooth' });
-    const pulse = k => dlg.querySelector(`[data-add="${CSS.escape(k)}"]`)?.classList.add('pulse');
-    if (b.dataset.sub) { sub(b.dataset.sub); return pulse(b.dataset.sub) }
+    if (b.id === 'mcCart') { dlg.close(); return viewCart() }
+    if (b.dataset.go) return dlg.querySelectorAll('section')[b.dataset.go]?.scrollIntoView({ behavior: 'smooth' });
+    if (b.dataset.sub) return sub(b.dataset.sub);
     const id = b.dataset.add, m = id && menu()?.[id];
     if (!m || !available(id)) return;
     const toast = dlg.querySelector('#mcToast');
-    toast.textContent = add(id) ? `Added ${label(m)} ₹${m.p}` : 'Could not add. Close the menu card and check your order.';
-    pulse(id);
+    const added = add(id);
+    if (added) dlg.querySelector(`[data-add="${CSS.escape(id)}"]`)?.closest('td,.row')?.classList.add('pulse');
+    toast.textContent = added ? `Added ${label(m)} ₹${m.p}` : 'Could not add. Close the menu card and check your order.';
     clearTimeout(timer); timer = setTimeout(() => toast.textContent = '', 2000);
   });
   return { refresh() { if (dlg.open) render() } };

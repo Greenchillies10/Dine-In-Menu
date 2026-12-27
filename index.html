@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Lora:wght@400&display=swap">
 <meta name="theme-color" content="#FAF6EE">
 <style>
-:root{color-scheme:light;--bg:#FAF6EE;--card:#FFFDF8;--ink:#1C3B2B;--mute:#6a6552;--line:#d8ccae;--leaf:#1C3B2B;--on:#FAF6EE;--red:#b3261e;--gold:#9A7B3E}
+:root{color-scheme:light;--bg:#FAF6EE;--card:#FFFFFF;--ink:#1C3B2B;--mute:#6a6552;--line:#d8ccae;--leaf:#1C3B2B;--on:#FAF6EE;--red:#b3261e;--gold:#9A7B3E}
 html.classic{color-scheme:normal;--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
 @media(prefers-color-scheme:dark){html.classic{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
@@ -42,8 +42,8 @@ select:disabled{opacity:.75;cursor:default}
 /* Keep the page's heading and small-text colours off the Menu Card. */
 #mc h1{color:inherit}#mc small{display:inline;color:inherit}
 /* Menu selection buttons, matching Order-Menu. */
-#rows button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;font:400 17px/1.4 'Lora','Crimson Text',Georgia,serif;text-transform:none;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E;border-radius:8px}
-#rows button:active,#rows button[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)) #FAF6EE;border:2px solid #9A7B3E}
+#rows button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;font:400 17px/1.4 'Lora','Crimson Text',Georgia,serif;text-transform:none;background:#FFFFFF;color:#1C3B2B;border:1.5px solid #9A7B3E;border-radius:8px}
+#rows button:active,#rows button[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)) #FFFFFF;border:2px solid #9A7B3E}
 #rows button[data-count]::after{content:attr(data-count);position:absolute;top:-8px;right:8px;font:700 .7rem/1.4 system-ui,sans-serif;white-space:nowrap;padding:0 8px;border:1px solid #9A7B3E;border-radius:20px;background:#FAF6EE;color:#6f5728}
 #brand{text-align:left;margin:4px 0 12px}#brand h1{font:600 1.7rem/1.2 'Cinzel',Georgia,serif;letter-spacing:.04em;color:var(--leaf);margin:0}#brand p{margin:2px 0 0;color:var(--mute)}html.classic #brand{display:none}
 html:not(.classic) .box{border-color:var(--gold)}
@@ -56,14 +56,19 @@ html:not(.classic) :focus-visible{outline:3px solid var(--gold);outline-offset:2
 :is(#tables,#joins,#pills,#chips,#jump) button.on,#tables button:active{background:#1C3B2B;color:#FFF;border-color:#1C3B2B}
 .find{flex-wrap:wrap}#jump{flex-basis:100%;min-width:0;overflow-x:auto;scrollbar-width:none}#jump button{flex:none;width:auto;padding:0 14px;white-space:nowrap}
 #prep{border:1px solid #9A7B3E;background:#9A7B3E22;border-radius:8px;padding:8px 12px;margin-top:8px;text-align:center}
+#brand{display:flex;align-items:center;justify-content:space-between;gap:10px}#brand p{color:var(--gold)}#brand>span{max-width:46%;text-align:center;background:#FFF;border:1px solid var(--gold);border-radius:20px;padding:4px 12px;font:600 .75rem/1.3 'Lora',Georgia,serif}
+#strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}.pick{flex:0 0 136px;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--gold);border-radius:10px;padding:8px;line-height:1.3}.pick button{width:100%}.pick button.on{background:var(--leaf);color:var(--on)}
+#live{background:var(--card);border:1px solid var(--gold);border-left:6px solid var(--leaf);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:700}
 </style>
 <script>
 // Last known theme, applied before the page paints.
 try { if (localStorage.getItem('customerTheme') === 'classic') { document.documentElement.classList.add('classic'); document.querySelector('meta[name=theme-color]').content = '#14603a' } } catch {}
 </script>
 <main>
-<header id="brand"><h1>GREEN CHILLIES</h1><p>Dine-In Menu</p></header>
+<header id="brand"><div><h1>GREEN CHILLIES</h1><p>Dine-In Menu</p></div><span>Fresh from grill to wok</span></header>
+<div id="live" role="status" hidden></div>
 <div class="box" id="choose" hidden><h2>Choose your table</h2><div id="tables"></div></div>
+<section class="box" id="picks" aria-labelledby="picksHead" hidden><h2 id="picksHead">Chef's Popular Picks</h2><div id="strip"></div></section>
 <div id="shop" hidden>
  <div class="box"><div class="badge" id="badge"></div>
   <div id="occupied" role="status" hidden></div><div id="quick"></div>
@@ -94,5 +99,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </html>

@@ -3,7 +3,7 @@ import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=3';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
-import { menuCard } from './menucard.js?v=4';
+import { menuCard } from './menucard.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -53,8 +53,13 @@ chips.onclick = e => {
 noteBox.oninput = drawChips;
 drawChips();
 const prep = Object.assign(document.createElement('div'), { id: 'prep', hidden: true });
-let prepOn = false, prepTime = '';
-const drawPrep = () => { prep.hidden = !prepOn; prep.textContent = `⏱ Estimated Preparation Time: ${prepTime || '15–20'} mins` };
+let prepOn = false, prepMins = '', prepOld = '';
+// Shows exactly what public_config holds; with no number set, nothing is shown.
+const drawPrep = () => {
+  const mins = prepMins || prepOld;
+  prep.hidden = !prepOn || !mins; prep.textContent = `⏱ Estimated Preparation Time: ${mins} mins`;
+  if ($('live').dataset.stage) paintBanner($('live').dataset.stage);
+};
 drawer.sum.before(prep, chips, noteBox);
 function drawCart() {
   const count = chosen().reduce((t, i) => t + i.q, 0);
@@ -64,11 +69,9 @@ function drawCart() {
 }
 
 // A tap on the Menu Card adds one of that dish.
-const mcOpen = Object.assign(document.createElement('button'), { type: 'button', id: 'mcOpen', textContent: '📖 Browse Menu Card' });
-$('rows').prepend(mcOpen);
 const card = menuCard({
-  button: mcOpen, view: () => drawer.open(),
-  summary: () => { const list = chosen(); return { count: list.reduce((t, i) => t + i.q, 0), sum: total(), unpriced: list.some(i => !(i.p > 0)) } },
+  viewCart: () => drawer.open(),
+  totals: () => { const list = chosen(); return { count: list.reduce((t, i) => t + i.q, 0), sum: total(), unpriced: list.some(i => !(i.p > 0)) } },
   menu: () => loaded ? menu : null, available: id => available(id), label: m => label(m),
   qty: id => cart[id] || 0,
   sub: id => { if (cart[id] > 1) cart[id]--; else delete cart[id]; say(); draw() },
@@ -77,11 +80,48 @@ const card = menuCard({
     cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
   }
 });
+// The menu card makes its own button; it sits with the other menu buttons here.
+$('mcOpen').textContent = '📖 Browse Menu Card';
+$('rows').prepend($('mcOpen'));
+
+// Signature dishes first; other available dishes fill any gap when one is out of stock.
+const SIGNATURE = ['chicken biriyani', 'al faham quarter', 'chicken fried rice', 'chilli chicken', 'shawarma', 'shake'];
+const plain = m => `${m.n} ${m.c}`.toLowerCase().replace(/chilly/g, 'chilli').replace(/biryani/g, 'biriyani');
+function drawPicks() {
+  const live = Object.entries(menu).filter(([id, m]) => available(id) && Number(m.p) > 0 && plain(m).indexOf('extra charge') < 0).sort(([, a], [, b]) => order(a) - order(b));
+  const picks = new Map();
+  for (const s of SIGNATURE) {
+    const hit = live.find(([id, m]) => !picks.has(id) && s.split(' ').every(w => plain(m).includes(w)));
+    if (hit) picks.set(...hit);
+  }
+  for (const [id, m] of live) if (picks.size < 6) picks.set(id, m);
+  const left = $('strip').scrollLeft;
+  $('strip').innerHTML = [...picks].map(([id, m]) => `<div class="pick"><span>${esc(m.n)}<small>${esc(m.c)} · ${rs(m.p)}</small></span><button type="button" data-id="${esc(id)}" data-d="1" class="${cart[id] ? 'on' : ''}" aria-label="Add one ${esc(label(m))}">${cart[id] ? `✓ ${cart[id]} · ` : ''}+ Add</button></div>`).join('');
+  $('strip').scrollLeft = left;
+  $('picks').hidden = !picks.size || !$('done').hidden;
+}
+
+// Live banner for the order this tab has placed.
+let placed = '', bannerStop = null, bannerFor = '';
+const STAGE = { received: 'Order received', preparing: 'Kitchen is preparing your food', ready: 'Your food is ready', delivered: 'Served. Enjoy your meal!', cancelled: 'Order cancelled. Please ask our staff.' };
+const paintBanner = stage => {
+  const mins = prepMins || prepOld, wait = prepOn && mins && (stage === 'received' || stage === 'preparing') ? ` · about ${mins} mins` : '';
+  $('live').dataset.stage = stage;
+  $('live').textContent = `${placed}: ${STAGE[stage] || STAGE.received}${wait}`;
+};
+function watchBanner() {
+  if (!orderId || !database || bannerFor === orderId) return;
+  bannerStop?.();
+  bannerFor = orderId;
+  bannerStop = api.onValue(api.ref(database, 'order_status/' + orderId), s => { const v = s.val(); paintBanner((v?.status ?? v) || 'received') }, () => { bannerFor = '' });
+}
+
 // iOS Safari shows :active only when a touch listener exists.
 document.addEventListener('touchstart', () => {}, { passive: true });
 function draw() {
   if (!loaded) return;
   card.refresh();
+  drawPicks();
   const searching = !!$('find').value.trim();
   const catQty = c => Object.entries(cart).reduce((t, [id, q]) => t + (menu[id]?.c === c ? q : 0), 0);
   // Categories follow the printed menu, including dishes added later.
@@ -230,6 +270,8 @@ const showDone = saved => {
   if (o?.items) $('summary').innerHTML = row('Table', o.table) + row('Seat', o.seat) + row('Persons', o.persons) + (o.additional ? row('Order', 'Additional') : '') + '<div class="tear"></div><div data-live data-note="' + h(o.note || '') + '">' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand') + '</div>';
   else $('summary').textContent = saved;
   orderId = o?.id || ''; track(orderId, api, database);
+  placed = o?.table ? `Table ${o.table} · ${o.seat}` : 'Your table';
+  $('picks').hidden = true; $('live').hidden = false; paintBanner('received'); watchBanner();
   drawer.close(); $('choose').hidden = true; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
 const choice = (list, attr, on) => list.map(v => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${attr === 'table' ? 'Table ' : ''}${v}</button>`).join('');
@@ -238,6 +280,8 @@ function header() {
   $('choose').hidden = valid; $('shop').hidden = !valid;
   $('tables').innerHTML = choice(TABLES, 'table');
   $('badge').textContent = 'Table ' + table;
+  // The picks show on the table chooser and, once seated, above the menu buttons.
+  valid ? $('rows').before($('picks')) : $('choose').after($('picks'));
   $('persons').value = persons;
   if (TABLES.includes(table) && saved(doneKey())) return showDone(saved(doneKey()));
   render();
@@ -301,9 +345,12 @@ else try {
   database = db.getDatabase(app.initializeApp(firebaseConfig));
   notify = createNotifier(db, database);
   track(orderId, api, database);
+  watchBanner();
   db.onValue(db.ref(database, 'public_config/customerTheme'), s => applyTheme(s.val()), () => applyTheme('premium'));
   db.onValue(db.ref(database, 'public_config/prepTimerEnabled'), s => { prepOn = s.val() === true || s.val() === 'true'; drawPrep() }, () => {});
-  db.onValue(db.ref(database, 'public_config/prepTimeMinutes'), s => { prepTime = String(s.val() || ''); drawPrep() }, () => {});
+  db.onValue(db.ref(database, 'public_config/prepMins'), s => { prepMins = String(s.val() ?? ''); drawPrep() }, () => {});
+  // Older key, used only when prepMins is not set.
+  db.onValue(db.ref(database, 'public_config/prepTimeMinutes'), s => { prepOld = String(s.val() ?? ''); drawPrep() }, () => {});
   const seen = value => { status = value || {}; known = true; render() };
   db.onValue(db.ref(database, 'table_status'), s => seen(s.val()), () => seen(null));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
