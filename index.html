@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Table Order</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Lora:wght@400&display=swap">
 <meta name="theme-color" content="#FAF6EE">
 <style>
 :root{color-scheme:light;--bg:#FAF6EE;--card:#FFFDF8;--ink:#1C3B2B;--mute:#6a6552;--line:#d8ccae;--leaf:#1C3B2B;--on:#FAF6EE;--red:#b3261e;--gold:#9A7B3E}
@@ -41,10 +41,10 @@ body.searching{padding-bottom:50vh}
 select:disabled{opacity:.75;cursor:default}
 /* Keep the page's heading and small-text colours off the Menu Card. */
 #mc h1{color:inherit}#mc small{display:inline;color:inherit}
-#rows button{display:flex;align-items:center;gap:8px;width:100%;min-height:54px;margin:0 0 10px;padding:10px 16px;text-align:left;font-family:system-ui,sans-serif;text-transform:none;background:var(--bg);color:var(--ink);border:1.5px solid var(--gold)}
-#rows button:active,#rows button[aria-expanded=true]{background:rgba(28,59,43,.14);color:var(--ink);border:2px solid var(--gold)}
-#rows button[data-count]::before{content:attr(data-count);order:1;margin-left:auto;font-size:.78rem;white-space:nowrap;padding:1px 9px;border:1px solid var(--gold);border-radius:20px;background:#9a7b3e29}
-#listToggle::after{content:"▶";order:2;margin-left:auto}#listToggle[aria-expanded=true]::after{content:"▼"}#listToggle[data-count]::after{margin-left:0}
+/* Menu selection buttons, matching Order-Menu. */
+#rows button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;font:400 17px/1.4 'Lora','Crimson Text',Georgia,serif;text-transform:none;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E;border-radius:8px}
+#rows button:active,#rows button[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)) #FAF6EE;border:2px solid #9A7B3E}
+#rows button[data-count]::after{content:attr(data-count);margin-left:auto;flex:none;font:700 .75rem/1.6 system-ui,sans-serif;white-space:nowrap;padding:0 8px;border:1px solid #9A7B3E;border-radius:20px;background:#9A7B3E26;color:#6f5728}
 #brand{text-align:left;margin:4px 0 12px}#brand h1{font:600 1.7rem/1.2 'Cinzel',Georgia,serif;letter-spacing:.04em;color:var(--leaf);margin:0}#brand p{margin:2px 0 0;color:var(--mute)}html.classic #brand{display:none}
 html:not(.classic) .box{border-color:var(--gold)}
 html:not(.classic) :is(input,select,button){border-color:var(--gold)}
