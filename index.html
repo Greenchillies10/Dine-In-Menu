@@ -42,9 +42,9 @@ select:disabled{opacity:.75;cursor:default}
 /* Keep the page's heading and small-text colours off the Menu Card. */
 #mc h1{color:inherit}#mc small{display:inline;color:inherit}
 /* Menu selection buttons, matching Order-Menu. */
-#rows button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;font:400 17px/1.4 'Lora','Crimson Text',Georgia,serif;text-transform:none;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E;border-radius:8px}
+#rows button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;font:400 17px/1.4 'Lora','Crimson Text',Georgia,serif;text-transform:none;background:#FAF6EE;color:#1C3B2B;border:1.5px solid #9A7B3E;border-radius:8px}
 #rows button:active,#rows button[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)) #FAF6EE;border:2px solid #9A7B3E}
-#rows button[data-count]::after{content:attr(data-count);margin-left:auto;flex:none;font:700 .75rem/1.6 system-ui,sans-serif;white-space:nowrap;padding:0 8px;border:1px solid #9A7B3E;border-radius:20px;background:#9A7B3E26;color:#6f5728}
+#rows button[data-count]::after{content:attr(data-count);position:absolute;top:-8px;right:8px;font:700 .7rem/1.4 system-ui,sans-serif;white-space:nowrap;padding:0 8px;border:1px solid #9A7B3E;border-radius:20px;background:#FAF6EE;color:#6f5728}
 #brand{text-align:left;margin:4px 0 12px}#brand h1{font:600 1.7rem/1.2 'Cinzel',Georgia,serif;letter-spacing:.04em;color:var(--leaf);margin:0}#brand p{margin:2px 0 0;color:var(--mute)}html.classic #brand{display:none}
 html:not(.classic) .box{border-color:var(--gold)}
 html:not(.classic) :is(input,select,button){border-color:var(--gold)}
