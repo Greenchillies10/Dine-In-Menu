@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Lora:wght@400&display=swap">
 <meta name="theme-color" content="#FAF6EE">
-<style>
+<style>*{-webkit-tap-highlight-color:transparent}
 :root{color-scheme:light;--bg:#FAF6EE;--card:#FFFFFF;--ink:#1C3B2B;--mute:#6a6552;--line:#d8ccae;--leaf:#1C3B2B;--on:#FAF6EE;--red:#b3261e;--gold:#9A7B3E}
 html.classic{color-scheme:normal;--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
 @media(prefers-color-scheme:dark){html.classic{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
@@ -43,7 +43,7 @@ select:disabled{opacity:.75;cursor:default}
 #mc h1{color:inherit}#mc small{display:inline;color:inherit}
 /* Menu selection buttons, matching Order-Menu. */
 #rows button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:0 0 8px;font:400 17px/1.4 'Lora','Crimson Text',Georgia,serif;text-transform:none;background:#FFFFFF;color:#1C3B2B;border:1.5px solid #9A7B3E;border-radius:8px}
-#rows button:active,#rows button[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)) #FFFFFF;border:2px solid #9A7B3E}
+#rows button[aria-expanded=true]{background:linear-gradient(rgba(28,59,43,.14),rgba(28,59,43,.14)) #FFFFFF;border:2px solid #9A7B3E}
 #rows button[data-count]::after{content:attr(data-count);position:absolute;top:-8px;right:8px;font:700 .7rem/1.4 system-ui,sans-serif;white-space:nowrap;padding:0 8px;border:1px solid #9A7B3E;border-radius:20px;background:#FAF6EE;color:#6f5728}
 #brand{text-align:left;margin:4px 0 12px}#brand h1{font:600 1.7rem/1.2 'Cinzel',Georgia,serif;letter-spacing:.04em;color:var(--leaf);margin:0}#brand p{margin:2px 0 0;color:var(--mute)}html.classic #brand{display:none}
 html:not(.classic) .box{border-color:var(--gold)}
@@ -79,7 +79,8 @@ try { if (localStorage.getItem('customerTheme') === 'classic') { document.docume
  <div id="rows"><button type="button" id="listToggle" aria-expanded="false" aria-controls="listPanel">🔍 Quick Search &amp; Category List</button></div>
  <div class="box" id="listPanel" hidden><div class="find"><div id="jump" role="group" aria-label="Jump to category"></div><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
- <button class="go" id="send" type="button">Place Order</button>
+ <label for="code">Table code (ask our staff)</label><input id="code" inputmode="numeric" maxlength="4" autocomplete="off">
+  <button class="go" id="send" type="button">Place Order</button>
 </div>
 <div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Dine-In Order</span><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
 </main>
@@ -99,5 +100,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=35"></script>
 </html>

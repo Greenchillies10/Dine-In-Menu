@@ -1,3 +1,4 @@
+import { signIn, sendOrder } from './send-order.js';
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
@@ -303,16 +304,17 @@ $('send').onclick = async () => {
   render();
   if (current.over) return say($('seatNote').textContent);
   const { seat, guests, additional, joinedTo, taken } = current, target = joinedTo || table, joined = [...joins].sort((a, b) => a - b);
+  const code = $('code').value.trim();
+  if (!/^\d{4}$/.test(code)) return say('Please enter the 4-digit table code. Our staff will give it to you.');
   $('send').disabled = true; say('Sending your order…');
   try {
-    const order = { orderType: 'dine-in', tableNumber: target, persons: guests, items, total: amount, timestamp: api.serverTimestamp(), ...(seat ? { seat } : {}), ...(joined.length ? { joinedTables: joined } : {}) };
+    const order = { code, orderType: 'dine-in', tableNumber: target, persons: guests, items, total: amount, timestamp: api.serverTimestamp(), ...(seat ? { seat } : {}), ...(joined.length ? { joinedTables: joined } : {}) };
     const note = $('note').value.trim().slice(0, 200);
     if (note) order.note = note;
     let id = '';
     // The counter phone is told only after the order is saved; this never delays the customer.
     const send = data => {
-      const ref = api.push(api.ref(database, ORDERS_PATH));
-      return api.set(ref, data).then(() => { id = ref.key; notify({ orderId: ref.key, ...data }) });
+      return sendOrder(api, database, ORDERS_PATH, () => data).then(({ key }) => { id = key; notify({ orderId: key, ...data }) });
     };
     await send(order).catch(e => {
       // Database rules published before seat groups and joined tables reject them.
@@ -327,7 +329,7 @@ $('send').onclick = async () => {
     cart = {}; extra = []; noteBox.value = ''; drawChips(); opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
-  } catch { say('Your order was not sent. Please tell our staff.') }
+  } catch { say('Order not accepted. Check the table code, or wait a minute and try again. Our staff can help.') }
   $('send').disabled = false;
 };
 $('close').onclick = () => {
@@ -342,7 +344,9 @@ if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
-  database = db.getDatabase(app.initializeApp(firebaseConfig));
+  const firebaseApp = app.initializeApp(firebaseConfig);
+  signIn(firebaseApp);
+  database = db.getDatabase(firebaseApp);
   notify = createNotifier(db, database);
   track(orderId, api, database);
   watchBanner();
