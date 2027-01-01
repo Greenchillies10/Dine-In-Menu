@@ -59,20 +59,6 @@ html:not(.classic) :focus-visible{outline:3px solid var(--gold);outline-offset:2
 #brand{display:flex;align-items:center;justify-content:space-between;gap:10px}#brand p{color:var(--gold)}#brand>span{max-width:46%;text-align:center;background:#FFF;border:1px solid var(--gold);border-radius:20px;padding:4px 12px;font:600 .75rem/1.3 'Lora',Georgia,serif}
 #strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}.pick{flex:0 0 136px;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--gold);border-radius:10px;padding:8px;line-height:1.3}.pick button{width:100%}.pick button.on{background:var(--leaf);color:var(--on)}
 #live{background:var(--card);border:1px solid var(--gold);border-left:6px solid var(--leaf);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:700}
-#menu .catcard{border:1px solid #e2dccb;border-radius:14px;background:var(--card);padding:0 10px;margin:0 0 10px}
-:root:not(.classic) #menu .catcard{background:#faf8f2}
-#menu .catcard>.cat{border-bottom:0;padding:0}
-#menu .catcard>.cat+.dish{border-top:1px solid #c5b89666}
-#menu .catcard>.dish:not(.sel){border-bottom:1px solid #c5b89666}
-#menu .catcard>.dish:not(.sel):last-child{border-bottom:0}
-#menu .catcard .cathead{min-height:44px;gap:6px;color:var(--leaf);font-size:clamp(11px,3.3vw,14px);letter-spacing:0}
-:root:not(.classic) #menu .catcard .cathead{color:#1b3b2b}
-#menu .catcard .cathead .arr{font-style:normal;font-size:10px;width:10px;flex:none}
-#menu .catcard .cathead>span{flex:1;min-width:0;overflow-wrap:break-word}
-#menu .catcard .cathead span small{display:block}
-#menu .catcard .cathead>small{flex:none;font:400 10px/1.6 system-ui,sans-serif;text-transform:uppercase;padding:0 6px;border:1px solid #c5b896;border-radius:20px;background:transparent;color:#6b7050}
-#menu .catcard>.dish>span:first-child{font:400 15px/1.4 'Crimson Text',Georgia,serif}
-#menu .catcard>.dish>span:first-child small{display:block;font:inherit;color:inherit}
 </style>
 <script>
 // Last known theme, applied before the page paints.
@@ -90,7 +76,7 @@ try { if (localStorage.getItem('customerTheme') === 'classic') { document.docume
   <label for="seat">Seat / Table</label><select id="seat"></select>
   <small id="seatNote" hidden></small>
   <div id="joinBox" hidden><div>Combine tables <small>Tables 6 to 10 can be joined. Occupied tables cannot be picked.</small></div><div id="joins"></div></div></div>
- <div id="rows"><button type="button" id="listToggle" aria-expanded="false" aria-controls="listPanel">🔍 Quick Search &amp; Category List</button></div>
+ <div id="rows"><button type="button" id="mcOpen" aria-expanded="false" aria-haspopup="dialog">📖 Browse Menu Card</button><button type="button" id="listToggle" aria-expanded="false" aria-controls="listPanel">🔍 Quick Search &amp; Category List</button></div>
  <div class="box" id="listPanel" hidden><div class="find"><div id="jump" role="group" aria-label="Jump to category"></div><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
  <label for="code">Table code (ask our staff)</label><input id="code" inputmode="numeric" maxlength="4" autocomplete="off">
@@ -114,5 +100,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=39"></script>
+<script type="module" src="app.js?v=40"></script>
 </html>

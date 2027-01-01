@@ -1,7 +1,8 @@
 import { signIn, sendOrder } from './send-order.js';
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
-import { cartBar, customBar } from './cartbar.js?v=3';
+import { quickSearch } from './quick-search-loader.js?v=1';
+import { cartBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=4';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
 import { menuCard } from './menu-card-loader.js?v=1';
@@ -25,15 +26,21 @@ const addCustom = (n, q) => { extra.push({ id: 'custom-' + Date.now().toString(3
 const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
 
 // Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
-const matches=(name,category,query)=>{
- const q=query.trim().toLowerCase();
- return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
+// Quick Search & Category List is shared; this app supplies its menu and cart.
+const step = (id, d) => {
+  const q = Math.min(50, Math.max(0, (cart[id] || 0) + d));
+  if (q && available(id)) cart[id] = q; else delete cart[id];
+  say(); draw();
 };
-const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}"><i class="arr" aria-hidden="true">${open?'▼':'▶'}</i><span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
-let opened = new Set(), wasSearching = false;
+const quick = quickSearch({
+  root: $('menu'), input: $('find'),
+  menuData: () => loaded ? Object.entries(menu).filter(([, m]) => !m.catOff).map(([id, m]) => ({ id, name: m.n, category: m.c, price: Number(m.p), order: m.o, canAdd: available(id), note: available(id) ? '' : 'Out of stock' })) : null,
+  getCartQty: id => cart[id] || 0, onAdd: id => step(id, 1), onChangeQty: step,
+  showCustomItem: false, priceRightAligned: true,
+  onToggle: () => draw(),
+  emptyText: () => Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'
+});
 const drawer = cartBar({ host: $('shop') });
-// Adding keeps the menu still while the cart above it grows.
-customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
 const track = orderTracker($('summary'));
 let orderId = '';
 drawer.footer.append($('send'));
@@ -71,6 +78,7 @@ function drawCart() {
 
 // A tap on the Menu Card adds one of that dish.
 const card = menuCard({
+  button: $('mcOpen'),
   viewCart: () => drawer.open(),
   totals: () => { const list = chosen(); return { count: list.reduce((t, i) => t + i.q, 0), sum: total(), unpriced: list.some(i => !(i.p > 0)) } },
   menu: () => loaded ? menu : null, available: id => available(id), label: m => label(m),
@@ -81,9 +89,6 @@ const card = menuCard({
     cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
   }
 });
-// The menu card makes its own button; it sits with the other menu buttons here.
-$('mcOpen').textContent = '📖 Browse Menu Card';
-$('rows').prepend($('mcOpen'));
 
 // Signature dishes first; other available dishes fill any gap when one is out of stock.
 const SIGNATURE = ['chicken biriyani', 'al faham quarter', 'chicken fried rice', 'chilli chicken', 'shawarma', 'shake'];
@@ -124,29 +129,12 @@ function draw() {
   card.refresh();
   drawPicks();
   const searching = !!$('find').value.trim();
-  const catQty = c => Object.entries(cart).reduce((t, [id, q]) => t + (menu[id]?.c === c ? q : 0), 0);
   // Categories follow the printed menu, including dishes added later.
   const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
-  // Clearing a search folds the list again, leaving categories with selected dishes open.
-  if (wasSearching && !searching) opened = new Set(categories.filter(catQty).slice(0, 1));
-  wasSearching = searching;
-  const dishes = Object.entries(menu)
-    .filter(([, m]) => !m.catOff && matches(m.n, m.c, $('find').value))
-    .sort(([, a], [, b]) => order(a) - order(b));
+  quick.draw();
   const left = $('jump').scrollLeft;
-  $('jump').innerHTML = categories.filter(c => Object.values(menu).some(m => m.c === c && !m.catOff)).map(c => `<button type="button" data-jump="${esc(c)}" class="${!searching && opened.has(c) ? 'on' : ''}">${esc(c)}</button>`).join('');
+  $('jump').innerHTML = categories.filter(c => Object.values(menu).some(m => m.c === c && !m.catOff)).map(c => `<button type="button" data-jump="${esc(c)}" class="${quick.isOpen(c) ? 'on' : ''}">${esc(c)}</button>`).join('');
   $('jump').scrollLeft = left;
-  const row = ([id, m]) => {
-    const q = cart[id] || 0, out = !available(id);
-    const controls = out ? '<small>Out of stock</small>'
-      : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(label(m))}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(label(m))}">+</button></span>`;
-    return `<div class="dish${out ? ' out' : ''}${q ? ' sel' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
-  };
-  $('menu').innerHTML = categories.map(c => {
-    const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
-    return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
-  }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
-  for(const c of $('menu').querySelectorAll(':scope>.cat')){const g=document.createElement('div');g.className='catcard';c.before(g);g.append(c);while(g.nextElementSibling&&!g.nextElementSibling.matches('.cat'))g.append(g.nextElementSibling)}
   drawCart();
 }
 
@@ -163,23 +151,13 @@ document.addEventListener('click', e => {
   if (keep) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
 });
 
-document.addEventListener('click', e => {
-  const h = e.target.closest('[data-head]');
-  if (e.target.closest('[data-clear]')) { $('find').value = ''; draw() }
-  if (!h || wasSearching) return;
-  const name = h.dataset.head, top = h.getBoundingClientRect().top;
-  opened = new Set(opened.has(name) ? [] : [name]);
-  draw();
-  const now = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
-  if (now) scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
-});
 $('find').addEventListener('input', draw);
 $('jump').addEventListener('click', e => {
   const name = e.target.closest('[data-jump]')?.dataset.jump;
   if (name === undefined) return;
   $('find').value = ''; $('find').blur(); document.body.classList.remove('searching');
-  wasSearching = false; opened = new Set([name]); draw();
-  const head = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
+  quick.open(name); draw();
+  const head = quick.head(name);
   if (head) scrollBy({ top: head.getBoundingClientRect().top - $('jump').parentElement.offsetHeight - 4, behavior: 'smooth' });
 });
 // The list only shows and hides. It shares the same cart as the Menu Card.
@@ -329,7 +307,7 @@ $('send').onclick = async () => {
       return send(old);
     });
     const receipt = JSON.stringify({ id, table: [target, ...joined].join(' + '), seat: seatText(seat), persons: guests, additional, items, amount, note });
-    cart = {}; extra = []; noteBox.value = ''; drawChips(); opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; noteBox.value = ''; drawChips(); quick.reset(); $('find').value = ''; say(); draw();
     try { sessionStorage.setItem(doneKey(), receipt) } catch {}
     showDone(receipt);
   } catch { say('Order not accepted. Check the table code, or wait a minute and try again. Our staff can help.') }
