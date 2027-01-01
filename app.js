@@ -4,7 +4,7 @@ import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=4';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
-import { menuCard } from './menu-card.js?v=1';
+import { menuCard } from './menu-card-loader.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
