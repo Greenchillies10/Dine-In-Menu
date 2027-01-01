@@ -4,7 +4,7 @@ import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=4';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
-import { menuCard } from './menucard.js?v=5';
+import { menuCard } from './menu-card.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -342,6 +342,12 @@ $('close').onclick = () => {
 
 header();
 const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true; say(text) };
+// Last seen menu, drawn at once; the live listener below replaces it.
+try {
+  const saved = JSON.parse(localStorage.getItem('publicMenu'));
+  if (saved) { menu = saved; loaded = true; draw() }
+} catch {}
+
 if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
@@ -362,6 +368,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
+    try { localStorage.setItem('publicMenu', JSON.stringify(menu)) } catch {}
     const gone = Object.keys(cart).filter(id => !available(id));
     gone.forEach(id => delete cart[id]);
     if (gone.length) say('A dish in your order just went out of stock and was removed.');
