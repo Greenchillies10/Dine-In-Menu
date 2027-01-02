@@ -7,6 +7,24 @@ import { orderTracker } from './tracker.js?v=4';
 import { TABLES, PERSONS, isSeat, seatText, takenBy, freeSeats, autoSeat, canCombine, maxAlone, capacity } from './seats.js?v=2';
 import { menuCard } from './menu-card-loader.js?v=1';
 
+// ---- Maintenance mode (public_config/maintenanceMode): a full-screen notice that stays above every popup.
+let down = false;
+function maintenance(on) {
+  down = on;
+  const box = document.getElementById('maint');
+  if (on && !box.open) box.showModal();
+  if (!on && box.open) box.close();
+}
+{
+  const box = document.getElementById('maint');
+  box.addEventListener('cancel', e => e.preventDefault());
+  box.addEventListener('close', () => { if (down && !box.open) box.showModal() });
+  // A popup opened later would sit on top, so the notice is raised again.
+  new MutationObserver(list => {
+    if (down && list.some(r => r.target !== box && r.target.tagName === 'DIALOG' && r.target.open)) { box.close(); box.showModal() }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+}
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
@@ -278,6 +296,7 @@ document.addEventListener('click', e => {
 });
 
 $('send').onclick = async () => {
+  if (down) return;
   const items = chosen(), amount = total();
   if (!items.length) return say('Add at least one dish.');
   if (!online) return say('You are offline. Check your internet and try again.');
@@ -337,6 +356,7 @@ else try {
   notify = createNotifier(db, database);
   track(orderId, api, database);
   watchBanner();
+  db.onValue(db.ref(database, 'public_config/maintenanceMode'), s => maintenance(s.val() === true), () => maintenance(false));
   db.onValue(db.ref(database, 'public_config/customerTheme'), s => applyTheme(s.val()), () => applyTheme('premium'));
   db.onValue(db.ref(database, 'public_config/prepTimerEnabled'), s => { prepOn = s.val() === true || s.val() === 'true'; drawPrep() }, () => {});
   db.onValue(db.ref(database, 'public_config/prepMins'), s => { prepMins = String(s.val() ?? ''); drawPrep() }, () => {});
